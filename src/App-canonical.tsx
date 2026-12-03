@@ -1360,10 +1360,120 @@ interface DirectTaxReturn {
   status: 'Draft' | 'Filed'
 }
 
+type NoticeStatus = 'Sent to Avalara' | 'Acknowledged by Avalara' | 'Addressed by Avalara'
+
 interface TaxNotice {
+  id: string
   title: string
   reason: string
   createdAt: Date
+  status: NoticeStatus
+}
+
+const NOTICE_STATUS_STYLE: Record<NoticeStatus, string> = {
+  'Sent to Avalara': 'bg-[#eef4ff] text-[#2762D9]',
+  'Acknowledged by Avalara': 'bg-[#fcf6f0] text-[#9e4b03]',
+  'Addressed by Avalara': 'bg-[#f0fcf7] text-[#197B55]',
+}
+
+// Sample history on filed returns, so the list shows each status Avalara reports.
+function sampleNoticesFor(r: DirectTaxReturn): TaxNotice[] {
+  if (r.status !== 'Filed') return []
+  return [
+    {
+      id: `${r.id}:sample-1`,
+      title: 'Notice of proposed adjustment',
+      reason: 'Reported income differs from the amount on file with the state.',
+      createdAt: new Date(2026, 5, 12),
+      status: 'Addressed by Avalara',
+    },
+    {
+      id: `${r.id}:sample-2`,
+      title: 'Request for supporting documents',
+      reason: 'The state asked for apportionment workpapers for the filing year.',
+      createdAt: new Date(2026, 10, 18),
+      status: 'Acknowledged by Avalara',
+    },
+  ]
+}
+
+function ManageNoticesModal({
+  taxReturn,
+  notices,
+  onCreateNotice,
+  onClose,
+}: {
+  taxReturn: DirectTaxReturn
+  notices: TaxNotice[]
+  onCreateNotice: () => void
+  onClose: () => void
+}) {
+  const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
+  return (
+    <Dialog
+      titleId="manage-notices-title"
+      title="Manage Notices"
+      width="w-[720px]"
+      onClose={onClose}
+      footer={
+        <>
+          <button onClick={onCreateNotice} className={D_SAVE}>
+            Create tax notice
+          </button>
+          <button onClick={onClose} className={D_CANCEL}>
+            Close
+          </button>
+        </>
+      }
+    >
+      <div className="px-5 pb-6 pt-[18px]">
+        <p className="text-[13px] leading-5 text-[#2d3145]">
+          Notices sent to Avalara for{' '}
+          <span className="font-medium">
+            {taxReturn.form}, {taxReturn.state} ({taxReturn.filingYear})
+          </span>
+          .
+        </p>
+        {notices.length === 0 ? (
+          <p className="mt-6 rounded-[8px] border border-dashed border-[#D7D5E2] px-4 py-8 text-center text-[13px] text-[#6a6e85]">
+            No notices sent to Avalara for this return yet.
+          </p>
+        ) : (
+          <table className="mt-4 w-full table-fixed text-left">
+            <thead className="border-y border-[#e9eaf5] bg-[#fafafc]">
+              <tr>
+                <th scope="col" className="w-[40%] px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
+                  Notice
+                </th>
+                <th scope="col" className="w-[22%] px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
+                  Sent on
+                </th>
+                <th scope="col" className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {notices.map((n) => (
+                <tr key={n.id} className="border-b border-[#f0f1fa] align-top">
+                  <td className="px-3 py-3 text-[13px] leading-5 text-[#222536]">
+                    <span className="font-medium">{n.title}</span>
+                    <span className="mt-0.5 block text-[12px] leading-[18px] text-[#6a6e85]">{n.reason}</span>
+                  </td>
+                  <td className="px-3 py-3 text-[13px] leading-5 text-[#222536]">{fmt(n.createdAt)}</td>
+                  <td className="px-3 py-3">
+                    <span className={`inline-block rounded-[4px] px-2 py-0.5 text-[12px] font-medium leading-5 ${NOTICE_STATUS_STYLE[n.status]}`}>
+                      {n.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </Dialog>
+  )
 }
 
 function returnsFor(rows: NexusRow[]): DirectTaxReturn[] {
@@ -1396,7 +1506,15 @@ function returnsFor(rows: NexusRow[]): DirectTaxReturn[] {
 }
 
 // ⋯ menu on each return row.
-function ReturnRowMenu({ label, onCreateNotice }: { label: string; onCreateNotice: () => void }) {
+function ReturnRowMenu({
+  label,
+  onCreateNotice,
+  onManageNotices,
+}: {
+  label: string
+  onCreateNotice: () => void
+  onManageNotices: () => void
+}) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -1438,6 +1556,16 @@ function ReturnRowMenu({ label, onCreateNotice }: { label: string; onCreateNotic
             className="block w-full px-3 py-2 text-left text-[13px] text-[#222536] hover:bg-[#f5f6fc]"
           >
             Create tax notice
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onManageNotices()
+            }}
+            className="block w-full px-3 py-2 text-left text-[13px] text-[#222536] hover:bg-[#f5f6fc]"
+          >
+            Manage notices
           </button>
         </div>
       )}
@@ -1717,6 +1845,8 @@ function DirectReturnsPage({
 }) {
   const [tab, setTab] = useState<'to-be-filed' | 'all'>('to-be-filed')
   const [noticeFor, setNoticeFor] = useState<DirectTaxReturn | null>(null)
+  const [manageFor, setManageFor] = useState<DirectTaxReturn | null>(null)
+  const noticesOf = (r: DirectTaxReturn) => [...(notices[r.id] ?? []), ...sampleNoticesFor(r)]
   const all = returnsFor(rows)
   const list = tab === 'to-be-filed' ? all.filter((r) => r.status !== 'Filed') : all
   const tabs = [
@@ -1790,7 +1920,6 @@ function DirectReturnsPage({
             </tr>
           ) : (
             list.map((r) => {
-              const count = notices[r.id]?.length ?? 0
               return (
                 <tr key={r.id} className="border-b border-[#f0f1fa] align-top hover:bg-[#fafafc]">
                   <td className="py-4 pl-6 pr-4 text-[14px] leading-6">{r.filingYear}</td>
@@ -1802,26 +1931,20 @@ function DirectReturnsPage({
                   <td className="px-4 py-4 text-[14px] leading-6">{r.filedOn || ''}</td>
                   <td className="px-4 py-4 text-[14px] leading-6">{r.generatedBy}</td>
                   <td className="px-4 py-[14px]">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`rounded-[4px] px-2 py-0.5 text-[13px] leading-6 ${
-                          r.status === 'Filed' ? 'bg-[#f0fcf7] text-[#197B55]' : 'bg-[#f0f1fa] text-[#3a3e53]'
-                        }`}
-                      >
-                        {r.status}
-                      </span>
-                      {count > 0 && (
-                        <span
-                          title={notices[r.id].map((n) => n.title).join(', ')}
-                          className="rounded-[4px] bg-[#fcf6f0] px-2 py-0.5 text-[13px] leading-6 text-[#9e4b03]"
-                        >
-                          {count} notice{count !== 1 ? 's' : ''}
-                        </span>
-                      )}
-                    </div>
+                    <span
+                      className={`rounded-[4px] px-2 py-0.5 text-[13px] leading-6 ${
+                        r.status === 'Filed' ? 'bg-[#f0fcf7] text-[#197B55]' : 'bg-[#f0f1fa] text-[#3a3e53]'
+                      }`}
+                    >
+                      {r.status}
+                    </span>
                   </td>
                   <td className="px-4 py-[14px] text-right">
-                    <ReturnRowMenu label={`${r.form}, ${r.filingYear}`} onCreateNotice={() => setNoticeFor(r)} />
+                    <ReturnRowMenu
+                      label={`${r.form}, ${r.filingYear}`}
+                      onCreateNotice={() => setNoticeFor(r)}
+                      onManageNotices={() => setManageFor(r)}
+                    />
                   </td>
                 </tr>
               )
@@ -1829,6 +1952,15 @@ function DirectReturnsPage({
           )}
         </tbody>
       </table>
+
+      {manageFor && !noticeFor && (
+        <ManageNoticesModal
+          taxReturn={manageFor}
+          notices={noticesOf(manageFor)}
+          onCreateNotice={() => setNoticeFor(manageFor)}
+          onClose={() => setManageFor(null)}
+        />
+      )}
 
       {noticeFor && (
         <CreateTaxNoticeModal
@@ -2772,8 +2904,9 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
   // Tax notices recorded against a return, by return id.
   const [notices, setNotices] = useState<Record<string, TaxNotice[]>>({})
   const handleCreateNotice = (returnId: string, notice: { title: string; reason: string }) => {
-    setNotices((prev) => ({ ...prev, [returnId]: [...(prev[returnId] ?? []), { ...notice, createdAt: new Date() }] }))
-    showToast('Tax notice created')
+    const created: TaxNotice = { ...notice, id: `${returnId}:${Date.now()}`, createdAt: new Date(), status: 'Sent to Avalara' }
+    setNotices((prev) => ({ ...prev, [returnId]: [created, ...(prev[returnId] ?? [])] }))
+    showToast('Tax notice sent to Avalara')
   }
 
   const handleDisable = () => {
