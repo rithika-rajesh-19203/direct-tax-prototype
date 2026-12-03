@@ -14,11 +14,18 @@ export type PrototypeVersion = {
 // src/versions/, fix its relative imports, and add an entry here.
 export const VERSIONS: PrototypeVersion[] = [
   {
+    id: 'v6.0',
+    label: 'v6.0',
+    date: 'In progress',
+    summary: 'Disable in the ⋯ menu; setup status card stays after completion',
+    App: lazy(() => import('../App-canonical')),
+  },
+  {
     id: 'v5.0',
     label: 'v5.0',
-    date: 'In progress',
+    date: 'Dec 3, 2026',
     summary: 'No Disable button once Direct Return Filing is on',
-    App: lazy(() => import('../App-canonical')),
+    App: lazy(() => import('./v5-0')),
   },
   {
     id: 'v4.0',

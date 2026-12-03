@@ -1290,6 +1290,90 @@ function StatusPill({ tone, children }: { tone: 'success' | 'warning' | 'neutral
 
 const formatDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
+function DisableDirectTaxModal({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="disable-title"
+        aria-describedby="disable-desc"
+        className="w-full max-w-[420px] rounded-xl border border-gray-200 bg-white shadow-2xl"
+      >
+        <div className="px-6 pt-5 pb-4">
+          <h2 id="disable-title" className="text-base font-semibold text-gray-900">
+            Disable Direct Return Filing?
+          </h2>
+          <p id="disable-desc" className="mt-1.5 text-sm leading-5 text-gray-600">
+            Avalara will stop filing direct tax returns for your business, and your FPOA and tax form setups will be
+            removed. You can set it up again at any time.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-b-xl border-t border-gray-200 bg-gray-50 px-6 py-4">
+          <button onClick={onConfirm} className={`${BTN_BASE} px-4 bg-red-600 text-white hover:bg-red-700`}>
+            Disable
+          </button>
+          <button onClick={onCancel} className={BTN_SECONDARY}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// "More options" (⋯) menu next to the Direct Return Filing heading.
+function DirectTaxMoreMenu({ onDisable }: { onDisable: () => void }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={rootRef} className="relative flex-shrink-0">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="More options for Direct Return Filing"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-600 transition-colors hover:bg-gray-100"
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+          <path d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
+        >
+          <button
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onDisable()
+            }}
+            className="block w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+          >
+            Disable
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // One-line setup summary (segmented progress, a link per open step) that expands to the step list.
 // Used on both the first page and the Direct Return Filing page.
 type StepAction = { label: string; onClick: () => void }
@@ -1323,6 +1407,7 @@ function SetupSummaryCard({
 }) {
   const doneCount = done.filter(Boolean).length
   const nextIndex = done.findIndex((d) => !d)
+  const allDone = doneCount === done.length
   return (
     <section
       aria-labelledby="setup-summary-heading"
@@ -1342,10 +1427,15 @@ function SetupSummaryCard({
             {title}
           </h2>
           <p className="mt-0.5 text-xs text-gray-500">
-            Follow these steps to file your direct tax returns through Zoho Books and Avalara.
+            {allDone
+              ? 'All steps are done. Avalara files your direct tax returns through Zoho Books.'
+              : 'Follow these steps to file your direct tax returns through Zoho Books and Avalara.'}
           </p>
         </div>
-        <span className="ml-auto flex items-center gap-2 text-xs text-gray-500" aria-label={`${doneCount} of ${done.length} steps done`}>
+        <span
+          className={`ml-auto flex items-center gap-2 text-xs ${allDone ? 'text-green-700' : 'text-gray-500'}`}
+          aria-label={`${doneCount} of ${done.length} steps done`}
+        >
           <span className="flex gap-0.5" aria-hidden="true">
             {done.map((d, i) => (
               <span
@@ -1355,7 +1445,7 @@ function SetupSummaryCard({
             ))}
           </span>
           <span className="whitespace-nowrap">
-            <span className="font-medium tabular-nums text-gray-700">
+            <span className={`font-medium tabular-nums ${allDone ? 'text-green-700' : 'text-gray-700'}`}>
               {doneCount} of {done.length}
             </span>{' '}
             done
@@ -1470,12 +1560,14 @@ function DirectTaxActivePage({
   setups,
   onFpoaSign,
   onViewSetup,
+  onDisable,
   onManageRegistrations,
   setupDone,
   onMarkRegistrationsDone,
   questionnaire,
   onQuestionnaireSubmit,
 }: {
+  onDisable: () => void
   setupDone: boolean[]
   onMarkRegistrationsDone: () => void
   questionnaire: QuestionnaireAnswers | null
@@ -1514,6 +1606,7 @@ function DirectTaxActivePage({
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [fpoaStatus, fpoaFrameMounted])
+  const [confirmDisable, setConfirmDisable] = useState(false)
 
   const signed = fpoaStatus === 'processing'
   // One table row per nexus card, across every saved setup.
@@ -1560,12 +1653,13 @@ function DirectTaxActivePage({
           </div>
           <p className="mt-0.5 text-xs text-gray-500">Avalara files your direct tax returns for each registered state.</p>
         </div>
+        <DirectTaxMoreMenu onDisable={() => setConfirmDisable(true)} />
       </header>
 
-      {/* Setup and authorization: first, and the focus until it's done; then one summary line */}
+      {/* Setup status: stays on the page in the same form, even once every step is done */}
       <SetupSummaryCard
-        title={setupReady ? 'Setup and authorization' : 'Finish setting up'}
-        quiet={setupReady}
+        title={setupDone.every(Boolean) ? 'Setup complete' : 'Finish setting up'}
+        quiet={false}
         open={showSetup}
         onToggle={() => setShowSetup((v) => !v)}
         done={setupDone}
@@ -1808,6 +1902,15 @@ function DirectTaxActivePage({
         />
       )}
 
+      {confirmDisable && (
+        <DisableDirectTaxModal
+          onConfirm={() => {
+            setConfirmDisable(false)
+            onDisable()
+          }}
+          onCancel={() => setConfirmDisable(false)}
+        />
+      )}
     </div>
   )
 }
@@ -2629,6 +2732,16 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
     setAppPage('active')
   }
 
+  const handleDisable = () => {
+    setAppPage('overview')
+    setFpoaStatus('idle')
+    setFpoaSignedAt(null)
+    setBankAccount(null)
+    setTaxForms({})
+    setSavedQuestionnaire(null)
+    showToast('Direct Return Filing disabled')
+  }
+
   const handleFpoaSign = () => {
     setFpoaStatus('signing')
     setTimeout(() => {
@@ -2697,6 +2810,7 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
                   setups={setups}
                   onFpoaSign={handleFpoaSign}
                   onViewSetup={openFormsEditor}
+                  onDisable={handleDisable}
                   onManageRegistrations={() => openTaxRegistration()}
                   setupDone={setupDone}
                   onMarkRegistrationsDone={() => setRegistrationsMarkedDone(true)}

@@ -3,18 +3,30 @@
 This file tracks what has changed in the prototype and what is planned next.
 
 **How it's maintained**
-- Every change is added under the version in progress (currently **v5.0**) as it's made.
+- Every change is added under the version in progress (currently **v6.0**) as it's made.
 - When the version in progress is ready, it's released with a date, a git tag and a commit, and the next version starts.
 - Each released version is also frozen as a copy in `src/versions/` and listed in `src/versions/registry.ts`, so it can be opened from the version dropdown in the app.
 - Ideas and requests that haven't been built yet go under **Planned**. Items move from Planned to the version in progress when work starts.
 
 ---
 
-## v5.0 — in progress
+## v6.0 — in progress
 
 **Status:** in progress, not yet released
-**Public link:** https://rithika-rajesh-19203.github.io/direct-tax-prototype/ (opens on the latest version; `?v=v4.0` opens v4.0)
-**In the app:** "v5.0 · In progress" in the version dropdown
+**Public link:** https://rithika-rajesh-19203.github.io/direct-tax-prototype/ (opens on the latest version; `?v=v5.0` opens v5.0)
+**In the app:** "v6.0 · In progress" in the version dropdown
+
+1. **Disable in a "More options" menu:** the Direct Return Filing page header has a ⋯ button on the right, as in the Figma design. Its menu has one item, **Disable**, which opens the "Disable Direct Return Filing?" confirmation. Confirming returns to the first page, clears the FPOA, bank account, tax forms and questionnaire, and shows a "Direct Return Filing disabled" message.
+2. **Setup status card stays after completion:** the setup card keeps its highlighted look, progress bar and step chips at every stage, instead of turning grey and becoming "Setup and authorization" once the first four steps are done. When all 5 steps are done, the title becomes **Setup complete**, the subtitle says all steps are done, "5 of 5 done" turns green and every chip shows a tick.
+
+---
+
+## v5.0 — No Disable button
+
+**Date:** 2026-12-03
+**Tag:** `v5.0`
+**File:** `src/versions/v5-0.tsx`
+**Public link:** https://rithika-rajesh-19203.github.io/direct-tax-prototype/?v=v5.0
 
 1. **No Disable button:** once Direct Return Filing is enabled, its page header shows only the title, the Active status and the subtitle. There's no way to turn it off from this page.
 
