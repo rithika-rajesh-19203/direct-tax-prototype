@@ -17,7 +17,7 @@ export const VERSIONS: PrototypeVersion[] = [
     id: 'v6.0',
     label: 'v6.0',
     date: 'In progress',
-    summary: 'Disable in the ⋯ menu; setup status card stays after completion',
+    summary: 'Matches the Figma design; Disable in ⋯ menu; setup progress stays at 5/5',
     App: lazy(() => import('../App-canonical')),
   },
   {
