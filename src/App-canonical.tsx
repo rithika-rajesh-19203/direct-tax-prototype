@@ -2813,6 +2813,32 @@ function DirectTaxSettings({
 
 // ─── App Wrapper ──────────────────────────────────────
 // `headerSlot` lets the version switcher sit in the top banner next to Close Settings.
+// ─── Out-of-scope clicks ──────────────────────────────
+// A control is part of the prototype when React wired a handler to it (or to a
+// close ancestor, for wrappers that handle their children's clicks).
+const HANDLER_PROPS = ['onClick', 'onMouseDown', 'onPointerDown', 'onChange', 'onInput', 'onKeyDown']
+
+function reactProps(el: Element): Record<string, unknown> | undefined {
+  const key = Object.keys(el).find((k) => k.startsWith('__reactProps$'))
+  return key ? (el as unknown as Record<string, Record<string, unknown>>)[key] : undefined
+}
+
+function isOutsidePrototype(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  const el = target.closest('button, a, [role="button"], [role="tab"], [role="menuitem"], input, select, textarea, label')
+  if (!el || (el as HTMLButtonElement).disabled) return false
+  if (el.tagName === 'LABEL' || el.hasAttribute('aria-current')) return false
+  if (el.tagName === 'A' && (el as HTMLAnchorElement).getAttribute('href')?.replace('#', '')) return false
+  if ((el as HTMLButtonElement).type === 'submit' && el.closest('form')) return false
+  if (el.closest('label') && el.matches('input[type="checkbox"], input[type="radio"]')) return false
+  let node: Element | null = el
+  for (let depth = 0; node && depth < 4; depth++, node = node.parentElement) {
+    const props = reactProps(node)
+    if (props && HANDLER_PROPS.some((h) => typeof props[h] === 'function')) return false
+  }
+  return true
+}
+
 export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactNode } = {}) {
   const [appPage, setAppPage] = useState<AppPage>('overview')
   // Settings (where Direct Return Filing is set up) or the Books module (where its returns are filed).
@@ -2862,13 +2888,26 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
     registeredRows.length > 0 && registeredRows.every((r) => r.forms.length > 0),
   ]
 
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'info' } | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
-  const showToast = (message: string) => {
-    setToast(message)
+  const showToast = (message: string, tone: 'success' | 'info' = 'success') => {
+    setToast({ message, tone })
     window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(null), 2500)
   }
+
+  // Clicks on controls that aren't wired up (nav items, header icons, search…)
+  // say so, instead of doing nothing.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (isOutsidePrototype(e.target)) {
+        e.preventDefault()
+        showToast('This is not a part of this prototype', 'info')
+      }
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [])
 
   const handleAvalaraConnect = () => {
     setShowAvalaraModal(false)
@@ -2921,12 +2960,16 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
   const toastEl = toast && (
     <div
       role="status"
-      className="fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-[8px] bg-[#222536] px-4 py-2.5 text-[13px] text-white shadow-lg"
+      className={`fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-[8px] px-4 py-2.5 text-[13px] text-white shadow-lg ${
+        toast.tone === 'info' ? 'bg-black' : 'bg-[#222536]'
+      }`}
     >
-      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[#4CCE9A]" aria-hidden="true">
-        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
-      </svg>
-      {toast}
+      {toast.tone === 'success' && (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[#4CCE9A]" aria-hidden="true">
+          <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+        </svg>
+      )}
+      {toast.message}
     </div>
   )
 
