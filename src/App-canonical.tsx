@@ -2770,14 +2770,6 @@ function CreditsBanner({ addon, onRenew }: { addon: AddonState; onRenew: () => v
               {credits}
             </span>
             <span className="text-[#6a6e85]"> / {total} returns</span>
-            <span className="mx-2 text-[#d1d5dc]" aria-hidden="true">
-              ·
-            </span>
-            {usd(credits * PRICE_PER_FILING)} balance
-            <span className="mx-2 text-[#d1d5dc]" aria-hidden="true">
-              ·
-            </span>
-            {usd(PRICE_PER_FILING)} per return filed
           </p>
           <div
             role="meter"
