@@ -1476,8 +1476,9 @@ function ManageNoticesModal({
   )
 }
 
-function returnsFor(rows: NexusRow[]): DirectTaxReturn[] {
-  return rows.flatMap((row) =>
+function returnsFor(rows: NexusRow[], filedOn: Record<string, string> = {}): DirectTaxReturn[] {
+  return rows
+    .flatMap((row) =>
     row.forms.flatMap((form) => [
       {
         id: `${row.stateCode}:${form}:2026`,
@@ -1502,7 +1503,8 @@ function returnsFor(rows: NexusRow[]): DirectTaxReturn[] {
         status: 'Filed' as const,
       },
     ]),
-  )
+    )
+    .map((r) => (filedOn[r.id] ? { ...r, status: 'Filed' as const, filedOn: filedOn[r.id] } : r))
 }
 
 // ⋯ menu on each return row.
@@ -1510,10 +1512,12 @@ function ReturnRowMenu({
   label,
   onCreateNotice,
   onManageNotices,
+  onFile,
 }: {
   label: string
   onCreateNotice: () => void
   onManageNotices: () => void
+  onFile?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -1567,6 +1571,18 @@ function ReturnRowMenu({
           >
             Manage notices
           </button>
+          {onFile && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onFile()
+              }}
+              className="block w-full border-t border-[#f0f1fa] px-3 py-2 text-left text-[13px] text-[#222536] hover:bg-[#f5f6fc]"
+            >
+              File return ({usd(PRICE_PER_FILING)})
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1835,7 +1851,11 @@ function DirectReturnsPage({
   notices,
   onCreateNotice,
   onOpenSettings,
+  filedOn,
+  onFileReturn,
 }: {
+  filedOn: Record<string, string>
+  onFileReturn: (returnId: string) => void
   rows: NexusRow[]
   // inactive: not set up yet; no-forms: set up but no tax forms; ready: returns to show.
   setupState: 'inactive' | 'no-forms' | 'ready'
@@ -1847,7 +1867,7 @@ function DirectReturnsPage({
   const [noticeFor, setNoticeFor] = useState<DirectTaxReturn | null>(null)
   const [manageFor, setManageFor] = useState<DirectTaxReturn | null>(null)
   const noticesOf = (r: DirectTaxReturn) => [...(notices[r.id] ?? []), ...sampleNoticesFor(r)]
-  const all = returnsFor(rows)
+  const all = returnsFor(rows, filedOn)
   const list = tab === 'to-be-filed' ? all.filter((r) => r.status !== 'Filed') : all
   const tabs = [
     { id: 'to-be-filed' as const, label: 'To Be Filed' },
@@ -1944,6 +1964,7 @@ function DirectReturnsPage({
                       label={`${r.form}, ${r.filingYear}`}
                       onCreateNotice={() => setNoticeFor(r)}
                       onManageNotices={() => setManageFor(r)}
+                      onFile={r.status === 'Draft' ? () => onFileReturn(r.id) : undefined}
                     />
                   </td>
                 </tr>
@@ -1990,7 +2011,9 @@ function DirectTaxActivePage({
   onSaveTaxForms,
   onRemoveTaxForms,
   onDisable,
+  banner,
 }: {
+  banner?: React.ReactNode
   rows: NexusRow[]
   setupDone: boolean[]
   bankAccount: BankAccount | null
@@ -2070,6 +2093,7 @@ function DirectTaxActivePage({
       </PageHeader>
 
       <div className="space-y-5 p-5">
+        {banner}
         <SetupProgressCard done={setupDone} buttons={stepButtons} />
 
         <section
@@ -2711,6 +2735,220 @@ function ConfigureCard({
   )
 }
 
+// ─── Direct Return Filing add-on ──────────────────────
+// Filing is paid per return: each filed return uses one credit from the add-on.
+const PRICE_PER_FILING = 25
+const LOW_CREDITS = 3
+const ADDON_PACKS = [10, 25, 50].map((credits) => ({ credits, price: credits * PRICE_PER_FILING, note: '' }))
+const usd = (n: number) => `$${n.toLocaleString('en-US')}`
+
+interface AddonState {
+  availed: boolean
+  credits: number
+  // Credits in the current pack, for the meter.
+  total: number
+}
+
+function CreditsBanner({ addon, onRenew }: { addon: AddonState; onRenew: () => void }) {
+  const { credits, total } = addon
+  const empty = credits === 0
+  const low = !empty && credits <= LOW_CREDITS
+  const pct = total ? Math.round((credits / total) * 100) : 0
+  return (
+    <section aria-label="Direct Return Filing add-on credits" className="overflow-hidden rounded-[8px] border border-[#e5e7eb] bg-white">
+      <div className="flex items-center gap-4 px-4 py-3">
+        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[8px] bg-[#f7faff] text-[#2762D9]">
+          <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <ellipse cx="12" cy="6" rx="7" ry="3" />
+            <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" />
+          </svg>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] leading-5 text-[#4a5565]">
+            Available credits{' '}
+            <span className={`text-[15px] font-semibold ${empty ? 'text-[#d6141d]' : low ? 'text-[#9e4b03]' : 'text-[#101828]'}`}>
+              {credits}
+            </span>
+            <span className="text-[#6a6e85]"> / {total} returns</span>
+            <span className="mx-2 text-[#d1d5dc]" aria-hidden="true">
+              ·
+            </span>
+            {usd(credits * PRICE_PER_FILING)} balance
+            <span className="mx-2 text-[#d1d5dc]" aria-hidden="true">
+              ·
+            </span>
+            {usd(PRICE_PER_FILING)} per return filed
+          </p>
+          <div
+            role="meter"
+            aria-label="Credits left"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={credits}
+            className="mt-2 h-1.5 w-full max-w-[420px] overflow-hidden rounded-full bg-[#eef0f6]"
+          >
+            <div
+              className={`h-full rounded-full transition-[width] duration-300 ${empty ? 'bg-[#d6141d]' : low ? 'bg-[#e8890c]' : 'bg-[#2762D9]'}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        </div>
+        <button onClick={onRenew} className={`${D_CANCEL} flex-shrink-0 font-medium text-[#2762D9]`}>
+          Renew add-on
+        </button>
+      </div>
+      {(low || empty) && (
+        <div
+          role="status"
+          className={`flex items-center gap-2 border-t px-4 py-2 text-[12px] leading-5 ${
+            empty ? 'border-[#fbd5d5] bg-[#fef3f2] text-[#b42318]' : 'border-[#fbe3c7] bg-[#fffaf3] text-[#9e4b03]'
+          }`}
+        >
+          <img src={FIG('warning.svg')} alt="" className="h-3.5 w-3.5" />
+          {empty
+            ? 'Credits used up. Returns can’t be filed until you renew the add-on.'
+            : `Only ${credits} credit${credits !== 1 ? 's' : ''} left. Renew the add-on, or filings can’t be made once credits run out.`}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function AddonPurchaseModal({
+  mode,
+  onPurchase,
+  onClose,
+}: {
+  mode: 'avail' | 'renew'
+  onPurchase: (credits: number) => void
+  onClose: () => void
+}) {
+  const [pack, setPack] = useState(0)
+  return (
+    <Dialog
+      titleId="addon-title"
+      title={mode === 'avail' ? 'Avail Direct Return Filing add-on' : 'Renew Direct Return Filing add-on'}
+      onClose={onClose}
+      footer={
+        <>
+          <button onClick={() => onPurchase(ADDON_PACKS[pack].credits)} className={D_SAVE}>
+            Pay {usd(ADDON_PACKS[pack].price)}
+          </button>
+          <button onClick={onClose} className={D_CANCEL}>
+            Cancel
+          </button>
+        </>
+      }
+    >
+      <div className="px-5 pb-6 pt-[18px]">
+        <p className="text-[13px] leading-5 text-[#2d3145]">
+          Each return Avalara files uses one credit. Pick a credit pack{mode === 'renew' ? '; unused credits carry over' : ''}.
+        </p>
+        <fieldset className="mt-4 flex flex-col gap-2">
+          <legend className="sr-only">Credit pack</legend>
+          {ADDON_PACKS.map((p, i) => (
+            <label
+              key={p.credits}
+              className={`flex cursor-pointer items-center gap-3 rounded-[8px] border px-4 py-3 has-focus-visible:ring-2 has-focus-visible:ring-[#2762D9]/30 ${
+                pack === i ? 'border-[#2762D9] bg-[#f7faff]' : 'border-[#e9eaf5] hover:border-[#d7d9e8]'
+              }`}
+            >
+              <input type="radio" name="addon-pack" checked={pack === i} onChange={() => setPack(i)} className="sr-only" />
+              <RadioDot checked={pack === i} />
+              <span className="flex-1 text-[14px] leading-5 text-[#1e2939]">
+                <span className="font-medium">{p.credits} returns</span>
+                <span className="ml-2 text-[12px] text-[#6a6e85]">{usd(Math.round(p.price / p.credits))} per return</span>
+              </span>
+              {p.note && <span className="rounded-[4px] bg-[#f0fcf7] px-1.5 text-[12px] font-medium leading-5 text-[#197B55]">{p.note}</span>}
+              <span className="w-16 text-right text-[14px] font-semibold text-[#101828]">{usd(p.price)}</span>
+            </label>
+          ))}
+        </fieldset>
+      </div>
+    </Dialog>
+  )
+}
+
+// Shown over the blurred page when the add-on isn't availed.
+function AddonEmptyState({ onAvail }: { onAvail: () => void }) {
+  return (
+    <div className="absolute inset-0 z-20 flex items-start justify-center bg-white/40 px-6 pt-24">
+      <div className="w-[520px] max-w-full rounded-[12px] border border-[#e5e7eb] bg-white px-10 py-9 text-center shadow-[0_24px_60px_rgba(28,35,62,0.16)]">
+        <svg viewBox="0 0 160 110" className="mx-auto h-[110px] w-[160px]" aria-hidden="true">
+          <ellipse cx="80" cy="100" rx="58" ry="6" fill="#eef0f6" />
+          <rect x="40" y="14" width="66" height="82" rx="6" fill="#fff" stroke="#d7dcef" strokeWidth="2" />
+          <rect x="50" y="28" width="34" height="5" rx="2.5" fill="#c9d6f5" />
+          <rect x="50" y="40" width="46" height="4" rx="2" fill="#e5e9f5" />
+          <rect x="50" y="50" width="40" height="4" rx="2" fill="#e5e9f5" />
+          <rect x="50" y="60" width="44" height="4" rx="2" fill="#e5e9f5" />
+          <rect x="50" y="76" width="22" height="8" rx="4" fill="#2762D9" opacity=".15" />
+          <circle cx="112" cy="70" r="20" fill="#2762D9" />
+          <text x="112" y="77" textAnchor="middle" fontSize="20" fontWeight="700" fill="#fff" fontFamily="Inter, sans-serif">
+            $
+          </text>
+          <circle cx="128" cy="30" r="4" fill="#ffd166" />
+          <circle cx="30" cy="40" r="3" fill="#c9d6f5" />
+        </svg>
+        <h1 className="mt-5 text-[20px] font-semibold leading-7 text-[#101828]">File direct tax returns with Avalara</h1>
+        <h2 className="mt-2 text-[14px] font-normal leading-[22px] text-[#4a5565]">
+          Get the Direct Return Filing add-on and Avalara prepares and files your state income and franchise tax returns. You pay{' '}
+          {usd(PRICE_PER_FILING)} for each return filed.
+        </h2>
+        <button onClick={onAvail} className={`${D_SAVE} mt-6 px-4`}>
+          Avail add-on
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Blurs the page underneath and puts the empty state on top.
+function AddonGate({ availed, onAvail, children }: { availed: boolean; onAvail: () => void; children: React.ReactNode }) {
+  if (availed) return <>{children}</>
+  return (
+    <div className="relative min-h-full">
+      <div aria-hidden="true" inert className="pointer-events-none select-none blur-[3px]">
+        {children}
+      </div>
+      <AddonEmptyState onAvail={onAvail} />
+    </div>
+  )
+}
+
+// Prototype-only controls, bottom-left.
+function AddonSimulator({ availed, onChange, onFile }: { availed: boolean; onChange: (availed: boolean) => void; onFile: () => void }) {
+  const opts = [
+    { v: true, label: 'Add-on availed' },
+    { v: false, label: 'Add-on not availed' },
+  ]
+  return (
+    <div className="fixed bottom-4 left-4 z-[60] w-[208px] rounded-[10px] bg-[#1c1f2e] p-3 text-white shadow-[0_12px_32px_rgba(0,0,0,0.3)]">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.8px] text-white/50">Simulator</p>
+      <div role="radiogroup" aria-label="Add-on simulator" className="mt-2 flex flex-col gap-1">
+        {opts.map((o) => (
+          <button
+            key={o.label}
+            role="radio"
+            aria-checked={availed === o.v}
+            onClick={() => onChange(o.v)}
+            className={`flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12px] ${
+              availed === o.v ? 'bg-white/15 font-medium' : 'text-white/70 hover:bg-white/10'
+            }`}
+          >
+            <span className={`h-2.5 w-2.5 rounded-full ${availed === o.v ? 'border-[3px] border-[#5b9bff] bg-white' : 'border border-white/40'}`} />
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {availed && (
+        <button onClick={onFile} className="mt-2 w-full rounded-[6px] border border-white/20 px-2 py-1.5 text-[12px] text-white/90 hover:bg-white/10">
+          File a return (−1 credit)
+        </button>
+      )}
+    </div>
+  )
+}
+
 // First page: what Direct Return Filing is, and the steps before connecting.
 function DirectTaxOverviewPage({
   setupDone,
@@ -2719,7 +2957,9 @@ function DirectTaxOverviewPage({
   onConnect,
   configureFirstVisit,
   onConfigureSeen,
+  banner,
 }: {
+  banner?: React.ReactNode
   setupDone: boolean[]
   hasRegistrations: boolean
   onAddRegistration: () => void
@@ -2733,6 +2973,7 @@ function DirectTaxOverviewPage({
         <h1 className="text-[18px] font-medium leading-6 text-[#222536]">Direct Return Filing</h1>
       </PageHeader>
       <div className="space-y-5 p-5">
+        {banner}
         <ConfigureCard
           onSetUp={hasRegistrations ? onConnect : undefined}
           firstVisit={configureFirstVisit}
@@ -2948,6 +3189,46 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
     showToast('Tax notice sent to Avalara')
   }
 
+  // Direct Return Filing add-on: credits pay for each filed return.
+  const DEFAULT_ADDON: AddonState = { availed: true, credits: 6, total: 10 }
+  const [addon, setAddon] = useState<AddonState>(DEFAULT_ADDON)
+  const [purchase, setPurchase] = useState<'avail' | 'renew' | null>(null)
+  const [filedOn, setFiledOn] = useState<Record<string, string>>({})
+  const today = () => new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
+  // Uses one credit; returns false when there's none left.
+  const spendCredit = () => {
+    if (!addon.availed || addon.credits === 0) {
+      showToast('No credits left. Renew the add-on to file returns.', 'info')
+      return false
+    }
+    setAddon((a) => ({ ...a, credits: a.credits - 1 }))
+    return true
+  }
+  const handleFileReturn = (returnId: string) => {
+    if (!spendCredit()) return
+    setFiledOn((prev) => ({ ...prev, [returnId]: today() }))
+    showToast(`Return filed · ${usd(PRICE_PER_FILING)} credit used`)
+  }
+  const handleSimulatedFiling = () => {
+    if (spendCredit()) showToast(`Return filed · ${usd(PRICE_PER_FILING)} credit used`)
+  }
+  const handlePurchase = (credits: number) => {
+    const availing = purchase === 'avail'
+    setAddon((a) =>
+      availing ? { availed: true, credits, total: credits } : { availed: true, credits: a.credits + credits, total: a.credits + credits },
+    )
+    setPurchase(null)
+    showToast(availing ? `Add-on availed · ${credits} credits added` : `Add-on renewed · ${credits} credits added`)
+  }
+  const handleSimulate = (availed: boolean) => setAddon(availed ? DEFAULT_ADDON : { availed: false, credits: 0, total: 0 })
+  const creditsBanner = addon.availed ? <CreditsBanner addon={addon} onRenew={() => setPurchase('renew')} /> : null
+  const addonOverlays = (
+    <>
+      <AddonSimulator availed={addon.availed} onChange={handleSimulate} onFile={handleSimulatedFiling} />
+      {purchase && <AddonPurchaseModal mode={purchase} onPurchase={handlePurchase} onClose={() => setPurchase(null)} />}
+    </>
+  )
+
   const handleDisable = () => {
     setAppPage('overview')
     setFpoaStatus('idle')
@@ -2978,14 +3259,19 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
     return (
       <>
         <BooksShell headerSlot={headerSlot} onOpenSettings={openDirectTaxSettings}>
-          <DirectReturnsPage
-            rows={rowsWithForms}
-            setupState={appPage !== 'active' ? 'inactive' : rowsWithForms.length === 0 ? 'no-forms' : 'ready'}
-            notices={notices}
-            onCreateNotice={handleCreateNotice}
-            onOpenSettings={openDirectTaxSettings}
-          />
+          <AddonGate availed={addon.availed} onAvail={() => setPurchase('avail')}>
+            <DirectReturnsPage
+              rows={rowsWithForms}
+              setupState={appPage !== 'active' ? 'inactive' : rowsWithForms.length === 0 ? 'no-forms' : 'ready'}
+              notices={notices}
+              onCreateNotice={handleCreateNotice}
+              onOpenSettings={openDirectTaxSettings}
+              filedOn={filedOn}
+              onFileReturn={handleFileReturn}
+            />
+          </AddonGate>
         </BooksShell>
+        {addonOverlays}
         {toastEl}
       </>
     )
@@ -3011,7 +3297,8 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
               />
             }
             directTaxPage={
-              appPage === 'active' ? (
+              <AddonGate availed={addon.availed} onAvail={() => setPurchase('avail')}>
+              {appPage === 'active' ? (
                 <DirectTaxActivePage
                   rows={registeredRows}
                   setupDone={setupDone}
@@ -3025,6 +3312,7 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
                   onSaveTaxForms={handleSaveTaxForms}
                   onRemoveTaxForms={handleRemoveTaxForms}
                   onDisable={handleDisable}
+                  banner={creditsBanner}
                 />
               ) : (
                 <DirectTaxOverviewPage
@@ -3034,8 +3322,10 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
                   onConnect={() => setShowAvalaraModal(true)}
                   configureFirstVisit={!configureSeen}
                   onConfigureSeen={() => setConfigureSeen(true)}
+                  banner={creditsBanner}
                 />
-              )
+              )}
+              </AddonGate>
             }
           />
         </main>
@@ -3057,6 +3347,7 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
 
       {showAvalaraModal && <AvalaraModal onConnect={handleAvalaraConnect} onCancel={() => setShowAvalaraModal(false)} />}
 
+      {addonOverlays}
       {toastEl}
     </div>
   )

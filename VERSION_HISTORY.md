@@ -29,6 +29,12 @@ This file tracks what has changed in the prototype and what is planned next.
 11. **Create tax notice:** each return row has a ⋯ menu with **Create tax notice**, which opens a dialog with **Title** and **Notice reason** (both required). Saving sends the notice to Avalara and shows "Tax notice sent to Avalara". The return row shows no notice badge.
 12. **Manage notices:** the same ⋯ menu has **Manage notices**, which opens a list of the notices sent to Avalara for that return, with the date sent and status: **Sent to Avalara**, **Acknowledged by Avalara** or **Addressed by Avalara**. New notices start as Sent to Avalara. Filed 2025 returns include two sample notices, so the other statuses can be seen.
 13. **Out-of-scope clicks:** clicking anything the prototype doesn't cover, such as other settings or Books nav items, header icons or search boxes, shows a black toast: "This is not a part of this prototype".
+14. **Direct Return Filing add-on:** filing is paid per return ($25 a credit).
+    - **Credits banner:** shows above the Configure card, and at the top of the page once active. It has available credits, the dollar balance, a meter and an always-visible **Renew add-on** button. At 3 or fewer credits an amber insight asks you to renew; at 0 it turns red and says returns can't be filed.
+    - **Not availed:** the page is blurred, with an empty state on top (illustration, heading, subheading, **Avail add-on**). The returns page in Books works the same way.
+    - **Purchase:** availing and renewing share a dialog with 10, 25 or 50 credit packs. Renewing adds to the remaining credits.
+    - **Filing:** **File return** in a Draft return's ⋯ menu files it and uses a credit; with no credits left it shows a toast instead.
+    - **Simulator (bottom-left, prototype only):** switches between *Add-on availed* and *Add-on not availed*, and **File a return (−1 credit)** spends credits so the warnings are quick to reach. Starts at 6 of 10 credits.
 
 ---
 
