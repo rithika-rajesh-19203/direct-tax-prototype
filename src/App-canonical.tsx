@@ -2757,7 +2757,7 @@ function CreditsBanner({ addon, onRenew }: { addon: AddonState; onRenew: () => v
   return (
     <section aria-label="Direct Return Filing add-on credits" className="overflow-hidden rounded-[8px] border border-[#e5e7eb] bg-white">
       <div className="flex items-center gap-4 px-4 py-3">
-        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[8px] bg-[#f7faff] text-[#2762D9]">
+        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[8px] bg-[#f0fcf7] text-[#197B55]">
           <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <ellipse cx="12" cy="6" rx="7" ry="3" />
             <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" />
@@ -2788,7 +2788,7 @@ function CreditsBanner({ addon, onRenew }: { addon: AddonState; onRenew: () => v
             className="mt-2 h-1.5 w-full max-w-[420px] overflow-hidden rounded-full bg-[#eef0f6]"
           >
             <div
-              className={`h-full rounded-full transition-[width] duration-300 ${empty ? 'bg-[#d6141d]' : low ? 'bg-[#e8890c]' : 'bg-[#2762D9]'}`}
+              className={`h-full rounded-full transition-[width] duration-300 ${empty ? 'bg-[#d6141d]' : low ? 'bg-[#e8890c]' : 'bg-[#22A06B]'}`}
               style={{ width: `${pct}%` }}
             />
           </div>
