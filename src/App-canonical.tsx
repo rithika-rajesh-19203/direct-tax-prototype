@@ -1189,17 +1189,396 @@ function DirectTaxMoreMenu({ onDisable }: { onDisable: () => void }) {
   )
 }
 
+// ─── Business details ─────────────────────────────────
+// Address and contact Avalara files under. Prefilled with sample values for the prototype.
+interface BusinessDetails {
+  address: { line: string; city: string; postalCode: string; country: string }
+  person: {
+    title: string
+    firstName: string
+    lastName: string
+    email: string
+    phoneNumber: string
+    taxPayerIdNumber: string
+  }
+}
+
+const SAMPLE_BUSINESS_DETAILS: BusinessDetails = {
+  address: { line: 'line 14', city: 'AL', postalCode: '12227', country: 'US' },
+  person: {
+    title: 'Mr',
+    firstName: 'Dewald',
+    lastName: 'Brewis',
+    email: 'dewald@gmail.com',
+    phoneNumber: '4888999022',
+    taxPayerIdNumber: '133456789',
+  },
+}
+
+const PERSON_TITLES = ['Mr', 'Ms', 'Mrs', 'Dr']
+const COUNTRIES = [{ code: 'US', name: 'United States' }]
+
+function BusinessDetailsModal({
+  initial,
+  onSave,
+  onClose,
+}: {
+  initial: BusinessDetails | null
+  onSave: (details: BusinessDetails) => void
+  onClose: () => void
+}) {
+  const [d, setD] = useState<BusinessDetails>(initial ?? SAMPLE_BUSINESS_DETAILS)
+  const [touched, setTouched] = useState(false)
+  const setAddress = (k: keyof BusinessDetails['address'], v: string) => setD((p) => ({ ...p, address: { ...p.address, [k]: v } }))
+  const setPerson = (k: keyof BusinessDetails['person'], v: string) => setD((p) => ({ ...p, person: { ...p.person, [k]: v } }))
+
+  // Every field is optional; a filled-in field still has to be in the right format.
+  const errors: Record<string, string> = {}
+  const zip = d.address.postalCode.trim()
+  const email = d.person.email.trim()
+  const phone = d.person.phoneNumber.replace(/\D/g, '')
+  const tin = d.person.taxPayerIdNumber.replace(/\D/g, '')
+  if (zip && !/^\d{5}(-\d{4})?$/.test(zip)) errors.postalCode = 'Enter a 5-digit ZIP code.'
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) errors.email = 'Enter a valid email address.'
+  if (phone && phone.length !== 10) errors.phoneNumber = 'Enter a 10-digit phone number.'
+  if (tin && tin.length !== 9) errors.taxPayerIdNumber = 'Enter the 9-digit taxpayer ID number.'
+  const err = (k: string) => (touched ? errors[k] : undefined)
+
+  const save = () => {
+    setTouched(true)
+    if (Object.keys(errors).length === 0) onSave(d)
+  }
+
+  const label = 'flex items-center gap-[5px] pt-2 text-[14px] leading-[18px] text-[#4c526c]'
+  const field = (id: string, text: string, control: React.ReactNode) => (
+    <>
+      <label htmlFor={`bd-${id}`} className={label}>
+        {text}
+      </label>
+      <div>
+        {control}
+        {err(id) && (
+          <p id={`bd-${id}-error`} className="mt-1 text-[12px] text-[#d6141d]">
+            {err(id)}
+          </p>
+        )}
+      </div>
+    </>
+  )
+  const input = (id: string, value: string, onChange: (v: string) => void, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <input
+      id={`bd-${id}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-invalid={!!err(id)}
+      aria-describedby={err(id) ? `bd-${id}-error` : undefined}
+      className={`${FIELD} ${err(id) ? 'border-[#d6141d]' : ''}`}
+      {...extra}
+    />
+  )
+  const select = (id: string, value: string, onChange: (v: string) => void, options: { value: string; label: string }[]) => (
+    <div className="relative">
+      <select id={`bd-${id}`} value={value} onChange={(e) => onChange(e.target.value)} className={`${FIELD} appearance-none pr-8`}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <img
+        src={FIG('select-chevron.svg')}
+        alt=""
+        className="pointer-events-none absolute right-[13px] top-1/2 h-[5.5px] w-[9.5px] -translate-y-1/2"
+      />
+    </div>
+  )
+  const heading = (text: string) => (
+    <h3 className="col-span-2 border-b border-[#e9eaf5] pb-2 text-[12px] font-semibold uppercase tracking-[0.4px] text-[#282b3d]">
+      {text}
+    </h3>
+  )
+
+  return (
+    <Dialog
+      titleId="business-details-title"
+      title="Business details"
+      width="w-[620px]"
+      onClose={onClose}
+      footer={
+        <>
+          <button onClick={save} className={D_SAVE}>
+            Save
+          </button>
+          <button onClick={onClose} className={D_CANCEL}>
+            Cancel
+          </button>
+        </>
+      }
+    >
+      <div className="px-5 pb-[25px] pt-[18px]">
+        <p className="text-[13px] leading-5 text-[#2d3145]">
+          Avalara files your returns under this address and contact. All fields are optional.
+        </p>
+        <div className="mt-5 grid grid-cols-[166px_minmax(0,1fr)] items-start gap-x-4 gap-y-4">
+          {heading('Address')}
+          {field('line', 'Address line', input('line', d.address.line, (v) => setAddress('line', v), { autoComplete: 'address-line1' }))}
+          {field('city', 'City', input('city', d.address.city, (v) => setAddress('city', v), { autoComplete: 'address-level2' }))}
+          {field(
+            'postalCode',
+            'ZIP code',
+            input('postalCode', d.address.postalCode, (v) => setAddress('postalCode', v), { inputMode: 'numeric', autoComplete: 'postal-code' }),
+          )}
+          {field(
+            'country',
+            'Country',
+            select('country', d.address.country, (v) => setAddress('country', v), COUNTRIES.map((c) => ({ value: c.code, label: c.name }))),
+          )}
+
+          <div className="col-span-2 h-1" aria-hidden="true" />
+          {heading('Personal details')}
+          {field(
+            'title',
+            'Title',
+            <div className="w-[120px]">
+              {select('title', d.person.title, (v) => setPerson('title', v), PERSON_TITLES.map((t) => ({ value: t, label: t })))}
+            </div>,
+          )}
+          {field('firstName', 'First name', input('firstName', d.person.firstName, (v) => setPerson('firstName', v), { autoComplete: 'given-name' }))}
+          {field('lastName', 'Last name', input('lastName', d.person.lastName, (v) => setPerson('lastName', v), { autoComplete: 'family-name' }))}
+          {field('email', 'Email', input('email', d.person.email, (v) => setPerson('email', v), { type: 'email', autoComplete: 'email' }))}
+          {field(
+            'phoneNumber',
+            'Phone number',
+            input('phoneNumber', d.person.phoneNumber, (v) => setPerson('phoneNumber', v), { type: 'tel', autoComplete: 'tel' }),
+          )}
+          {field(
+            'taxPayerIdNumber',
+            'Taxpayer ID number',
+            input('taxPayerIdNumber', d.person.taxPayerIdNumber, (v) => setPerson('taxPayerIdNumber', v), { inputMode: 'numeric' }),
+          )}
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+// ─── Per-form questionnaire ───────────────────────────
+// Each tax form asks its own questions, picked by the kind of return it is.
+type FormKind = 'corporate' | 'llc' | 'partnership' | 'individual' | 'privilege' | 'withholding' | 'estimated'
+
+type FormQuestion = {
+  id: string
+  label: string
+  type: 'text' | 'number' | 'date' | 'select' | 'yesno'
+  options?: string[]
+  hint?: string
+}
+
+const FORM_QUESTIONS: Record<FormKind, FormQuestion[]> = {
+  corporate: [
+    { id: 'federalIncome', label: 'Federal taxable income (USD)', type: 'number' },
+    { id: 'apportionment', label: 'Apportionment method', type: 'select', options: ['Single sales factor', 'Three-factor formula', 'Separate accounting'] },
+    { id: 'inStateSales', label: 'Sales in this state (%)', type: 'number' },
+    { id: 'consolidated', label: 'Filing as part of a consolidated group?', type: 'yesno' },
+  ],
+  llc: [
+    { id: 'classification', label: 'Federal tax classification', type: 'select', options: ['Disregarded entity', 'Partnership', 'C corporation', 'S corporation'] },
+    { id: 'members', label: 'Number of members', type: 'number' },
+    { id: 'grossReceipts', label: 'Gross receipts in this state (USD)', type: 'number' },
+  ],
+  partnership: [
+    { id: 'partners', label: 'Number of partners', type: 'number' },
+    { id: 'nonresident', label: 'Any nonresident partners?', type: 'yesno' },
+    { id: 'composite', label: 'Filing a composite return for nonresident partners?', type: 'yesno' },
+  ],
+  individual: [
+    { id: 'filingStatus', label: 'Filing status', type: 'select', options: ['Single', 'Married filing jointly', 'Married filing separately', 'Head of household'] },
+    { id: 'residency', label: 'Residency in this state', type: 'select', options: ['Full-year resident', 'Part-year resident', 'Nonresident'] },
+    { id: 'agi', label: 'Federal adjusted gross income (USD)', type: 'number' },
+  ],
+  privilege: [
+    { id: 'netWorth', label: 'Net worth at year end (USD)', type: 'number' },
+    { id: 'taxYearStart', label: 'Tax year start date', type: 'date' },
+    { id: 'firstYear', label: 'Is this the first year filing in this state?', type: 'yesno' },
+  ],
+  withholding: [
+    { id: 'employees', label: 'Employees working in this state', type: 'number' },
+    { id: 'wages', label: 'Total wages paid in this state (USD)', type: 'number' },
+    { id: 'frequency', label: 'Filing frequency', type: 'select', options: ['Monthly', 'Quarterly', 'Annually'] },
+  ],
+  estimated: [
+    { id: 'expectedLiability', label: 'Expected tax for the year (USD)', type: 'number' },
+    { id: 'priorYearTax', label: 'Prior-year tax (USD)', type: 'number' },
+    { id: 'schedule', label: 'Payment schedule', type: 'select', options: ['Quarterly', 'Annually'] },
+  ],
+}
+
+const formKindFor = (code: string, form: string): FormKind => {
+  const description = formsForRegion(code).find((f) => f.name === form)?.description ?? ''
+  if (description.includes('privilege')) return 'privilege'
+  if (description.includes('withholding')) return 'withholding'
+  if (description.includes('Estimated')) return 'estimated'
+  if (description.includes('LLC')) return 'llc'
+  if (description.includes('Partnership')) return 'partnership'
+  if (description.includes('Individual')) return 'individual'
+  return 'corporate'
+}
+
+// Answers keyed by "STATE:Form name", then by question id.
+type FormAnswers = Record<string, Record<string, string>>
+const formAnswerKey = (code: string, form: string) => `${code}:${form}`
+const isFormAnswered = (answers: FormAnswers, code: string, form: string) => {
+  const a = answers[formAnswerKey(code, form)]
+  return !!a && FORM_QUESTIONS[formKindFor(code, form)].every((q) => (a[q.id] ?? '').trim() !== '')
+}
+
+function FormQuestionnaireModal({
+  row,
+  answers,
+  onSave,
+  onClose,
+}: {
+  row: NexusRow
+  answers: FormAnswers
+  onSave: (updates: FormAnswers) => void
+  onClose: () => void
+}) {
+  // Open on the first form that still needs answers.
+  const [form, setForm] = useState(() => row.forms.find((f) => !isFormAnswered(answers, row.stateCode, f)) ?? row.forms[0])
+  // Drafts for every form touched while the dialog is open.
+  const [drafts, setDrafts] = useState<FormAnswers>(() =>
+    Object.fromEntries(row.forms.map((f) => [formAnswerKey(row.stateCode, f), { ...(answers[formAnswerKey(row.stateCode, f)] ?? {}) }])),
+  )
+  const key = formAnswerKey(row.stateCode, form)
+  const draft = drafts[key] ?? {}
+  const setAnswer = (id: string, value: string) => setDrafts((p) => ({ ...p, [key]: { ...p[key], [id]: value } }))
+  const kind = formKindFor(row.stateCode, form)
+  const description = formsForRegion(row.stateCode).find((f) => f.name === form)?.description
+  const label = 'flex items-center pt-2 text-[14px] leading-[18px] text-[#4c526c]'
+
+  const control = (q: FormQuestion) => {
+    const id = `fq-${q.id}`
+    const value = draft[q.id] ?? ''
+    if (q.type === 'yesno')
+      return (
+        <div role="radiogroup" aria-labelledby={`${id}-label`} className="flex gap-2">
+          {['Yes', 'No'].map((opt) => (
+            <div key={opt} className="w-[110px]">
+              <OptionTile type="radio" name={id} checked={value === opt} onChange={() => setAnswer(q.id, opt)}>
+                {opt}
+              </OptionTile>
+            </div>
+          ))}
+        </div>
+      )
+    if (q.type === 'select')
+      return (
+        <div className="relative">
+          <select id={id} value={value} onChange={(e) => setAnswer(q.id, e.target.value)} className={`${FIELD} appearance-none pr-8`}>
+            <option value="">Select</option>
+            {q.options!.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+          <img
+            src={FIG('select-chevron.svg')}
+            alt=""
+            className="pointer-events-none absolute right-[13px] top-1/2 h-[5.5px] w-[9.5px] -translate-y-1/2"
+          />
+        </div>
+      )
+    return (
+      <input
+        id={id}
+        type={q.type === 'date' ? 'date' : 'text'}
+        inputMode={q.type === 'number' ? 'decimal' : undefined}
+        value={value}
+        onChange={(e) => setAnswer(q.id, q.type === 'number' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value)}
+        className={FIELD}
+      />
+    )
+  }
+
+  return (
+    <Dialog
+      titleId="form-questionnaire-title"
+      title={`Questionnaire · ${row.state}`}
+      width="w-[620px]"
+      onClose={onClose}
+      footer={
+        <>
+          <button onClick={() => onSave(drafts)} className={D_SAVE}>
+            Save
+          </button>
+          <button onClick={onClose} className={D_CANCEL}>
+            Cancel
+          </button>
+        </>
+      }
+    >
+      <div className="px-5 pb-[25px] pt-[18px]">
+        <p className="text-[13px] leading-5 text-[#2d3145]">
+          Answer these for each form so Avalara can prepare the return. Pick a form to see its questions.
+        </p>
+        <div className="mt-5 grid grid-cols-[200px_minmax(0,1fr)] items-start gap-x-4 gap-y-4">
+          <label htmlFor="fq-form" className={`${label} gap-[5px]`}>
+            Form
+            <span className="text-[20px] font-medium leading-[20.8px] text-[#d6141d]" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <div>
+            <div className="relative">
+              <select id="fq-form" value={form} onChange={(e) => setForm(e.target.value)} className={`${FIELD} appearance-none pr-8`}>
+                {row.forms.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                    {isFormAnswered(drafts, row.stateCode, f) ? ' (answered)' : ''}
+                  </option>
+                ))}
+              </select>
+              <img
+                src={FIG('select-chevron.svg')}
+                alt=""
+                className="pointer-events-none absolute right-[13px] top-1/2 h-[5.5px] w-[9.5px] -translate-y-1/2"
+              />
+            </div>
+            {description && <p className="mt-1 text-[12px] text-[#6a6e85]">{description}</p>}
+          </div>
+
+          <div className="col-span-2 border-b border-[#e9eaf5] pb-2 pt-1 text-[12px] font-semibold uppercase tracking-[0.4px] text-[#282b3d]">
+            Questions for {form}
+          </div>
+          {FORM_QUESTIONS[kind].map((q) => (
+            <React.Fragment key={`${form}-${q.id}`}>
+              <label id={`fq-${q.id}-label`} htmlFor={q.type === 'yesno' ? undefined : `fq-${q.id}`} className={label}>
+                {q.label}
+              </label>
+              <div>{control(q)}</div>
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
 // ─── Setup progress card ──────────────────────────────
 // Blue header with the progress bar, then one row per step. It stays on the page,
 // in the same form, after every step is done.
 type StepButton = { label: string; onClick: () => void; variant: 'primary' | 'secondary' }
 
 // Short labels for the completed-step badges shown when the card is collapsed.
-const STEP_BADGES = ['Registrations', 'Avalara', 'FPOA', 'Bank', 'Tax forms']
+const STEP_BADGES = ['Registrations', 'Business details', 'Avalara', 'FPOA', 'Bank', 'Tax forms']
 
 function SetupProgressCard({ done, buttons }: { done: boolean[]; buttons: Partial<Record<number, StepButton>> }) {
-  const doneCount = done.filter(Boolean).length
-  const current = done.findIndex((d) => !d)
+  // Optional steps don't count towards completion or hold up the next step.
+  const required = done.map((_, i) => !SETUP_STEPS[i]?.optional)
+  const total = required.filter(Boolean).length
+  const doneCount = done.filter((d, i) => d && required[i]).length
+  const current = done.findIndex((d, i) => !d && required[i])
   const allDone = current === -1
   // Can be collapsed at any time; it also collapses on its own once every step is done.
   const [expanded, setExpanded] = useState(!allDone)
@@ -1223,17 +1602,17 @@ function SetupProgressCard({ done, buttons }: { done: boolean[]; buttons: Partia
             role="progressbar"
             aria-label="Setup progress"
             aria-valuemin={0}
-            aria-valuemax={done.length}
+            aria-valuemax={total}
             aria-valuenow={doneCount}
             className="relative h-2 w-16 overflow-hidden rounded-full bg-[#154B97]"
           >
             <span
               className="absolute inset-y-0 left-0 rounded-full bg-[#4CCE9A] transition-all duration-300"
-              style={{ width: `max(8px, ${(doneCount / done.length) * 100}%)` }}
+              style={{ width: `max(8px, ${(doneCount / total) * 100}%)` }}
             />
           </span>
           <span className="text-[12px] font-medium tabular-nums text-white">
-            {doneCount}/{done.length} Completed
+            {doneCount}/{total} Completed
           </span>
           <button
             onClick={() => setExpanded((v) => !v)}
@@ -1328,6 +1707,9 @@ function SetupProgressCard({ done, buttons }: { done: boolean[]; buttons: Partia
               <div className="min-w-0 flex-1">
                 <h3 className="text-[13px] font-medium leading-5 text-[#282b3d]">
                   {step.short}
+                  {step.optional && (
+                    <span className="ml-2 rounded-[4px] bg-[#f0f1fa] px-1.5 py-px text-[11px] font-medium text-[#6a6e85]">Optional</span>
+                  )}
                   <span className="sr-only">{isDone ? ' (completed)' : ' (not completed)'}</span>
                 </h3>
                 <p className="mt-[3px] max-w-[483px] text-[12px] leading-[19.2px] text-[#6a6e85]">{step.description}</p>
@@ -2012,7 +2394,13 @@ function DirectTaxActivePage({
   onRemoveTaxForms,
   onDisable,
   banner,
+  onAddBusinessDetails,
+  formAnswers,
+  onSaveFormAnswers,
 }: {
+  formAnswers: FormAnswers
+  onSaveFormAnswers: (updates: FormAnswers) => void
+  onAddBusinessDetails: () => void
   banner?: React.ReactNode
   rows: NexusRow[]
   setupDone: boolean[]
@@ -2032,6 +2420,8 @@ function DirectTaxActivePage({
   const [confirmDisable, setConfirmDisable] = useState(false)
   // State code the New Tax Form dialog opens on; null when closed.
   const [taxFormFor, setTaxFormFor] = useState<string | null>(null)
+  // Row whose per-form questionnaire is open.
+  const [questionsFor, setQuestionsFor] = useState<NexusRow | null>(null)
   const [fpoaModalOpen, setFpoaModalOpen] = useState(false)
   // Once opened, the Acrobat Sign frame stays mounted so the signed agreement can be
   // reopened in the same session (with Adobe's download option).
@@ -2057,8 +2447,8 @@ function DirectTaxActivePage({
   }, [fpoaStatus, fpoaFrameMounted])
 
   const signed = fpoaStatus === 'processing'
-  // Tax forms only wait for registrations, Avalara and the FPOA; the bank account can come later.
-  const formsReady = setupDone.slice(0, 3).every(Boolean)
+  // Tax forms only wait for registrations, business details, Avalara and the FPOA; the bank account can come later.
+  const formsReady = [0, 2, 3].every((i) => setupDone[i])
   const rowsWithForms = rows.filter((r) => r.forms.length > 0)
   const openNewTaxForm = (code?: string) =>
     setTaxFormFor(code ?? rows.find((r) => r.forms.length === 0)?.stateCode ?? rows[0]?.stateCode ?? null)
@@ -2066,10 +2456,11 @@ function DirectTaxActivePage({
   const showQuestionnaireBanner = signed && rows.length > 0 && !questionnaire && rowsWithForms.length === 0
 
   const stepButtons: Partial<Record<number, StepButton>> = {
-    2: { label: 'Sign FPOA', onClick: openFpoa, variant: 'primary' },
-    3: { label: 'Configure Bank Account', onClick: () => setShowBankModal(true), variant: 'primary' },
+    1: { label: 'Add Business Details', onClick: onAddBusinessDetails, variant: 'secondary' },
+    3: { label: 'Sign FPOA', onClick: openFpoa, variant: 'primary' },
+    4: { label: 'Configure Bank Account', onClick: () => setShowBankModal(true), variant: 'primary' },
     ...(formsReady && rows.length > 0
-      ? { 4: { label: 'Add Tax Form', onClick: () => openNewTaxForm(), variant: 'secondary' as const } }
+      ? { 5: { label: 'Add Tax Form', onClick: () => openNewTaxForm(), variant: 'secondary' as const } }
       : {}),
   }
 
@@ -2152,7 +2543,7 @@ function DirectTaxActivePage({
                 {rowsWithForms.map((row) => {
                   const catalog = formsForRegion(row.stateCode)
                   return (
-                    <li key={row.id} className="flex items-start gap-3 border-b border-[#F0F1FA] px-4 py-3 last:border-b-0">
+                    <li key={row.id} className="flex flex-wrap items-start gap-x-3 border-b border-[#F0F1FA] px-4 py-3 last:border-b-0">
                       <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[6px] bg-[#f0f1fa] text-[11px] font-semibold text-[#3a3e53]">
                         {row.stateCode}
                       </span>
@@ -2170,9 +2561,14 @@ function DirectTaxActivePage({
                             <span
                               key={form}
                               title={catalog.find((f) => f.name === form)?.description}
-                              className="rounded-[4px] border border-[#e9eaf5] bg-[#f0f1fa] px-1.5 py-[2px] text-[13px] leading-[18px] text-[#202432]"
+                              className="inline-flex items-center gap-1 rounded-[4px] border border-[#e9eaf5] bg-[#f0f1fa] px-1.5 py-[2px] text-[13px] leading-[18px] text-[#202432]"
                             >
                               {form}
+                              {isFormAnswered(formAnswers, row.stateCode, form) && (
+                                <svg viewBox="0 0 24 24" className="h-3 w-3 fill-[#197B55]" aria-label="questionnaire answered">
+                                  <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+                                </svg>
+                              )}
                             </span>
                           ))}
                         </div>
@@ -2188,6 +2584,31 @@ function DirectTaxActivePage({
                           Remove
                         </button>
                       </div>
+                        {(() => {
+                          const answered = row.forms.filter((f) => isFormAnswered(formAnswers, row.stateCode, f)).length
+                          const complete = answered === row.forms.length
+                          return (
+                            <button
+                              onClick={() => setQuestionsFor(row)}
+                              className="ml-10 mt-2.5 flex w-[calc(100%-40px)] items-center gap-2.5 rounded-[8px] border border-[#e9eaf5] bg-[#fafafc] px-3 py-2 text-left hover:border-[#d7d9e8] hover:bg-[#f5f6fc]"
+                            >
+                              <img src={FIG('questionnaire-icon.svg')} alt="" className="h-4 w-4 flex-shrink-0" />
+                              <span className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-[#282b3d]">
+                                Answer for questionnaire
+                              </span>
+                              <span
+                                className={`flex-shrink-0 rounded-[4px] px-1.5 text-[12px] font-medium leading-5 ${
+                                  complete ? 'bg-[#f0fcf7] text-[#197B55]' : 'bg-[#f0f1fa] text-[#3a3e53]'
+                                }`}
+                              >
+                                {answered}/{row.forms.length} forms answered
+                              </span>
+                              <svg viewBox="0 0 24 24" className="h-4 w-4 flex-shrink-0 fill-[#71758f]" aria-hidden="true">
+                                <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+                              </svg>
+                            </button>
+                          )
+                        })()}
                     </li>
                   )
                 })}
@@ -2197,6 +2618,18 @@ function DirectTaxActivePage({
         </section>
 
       </div>
+
+      {questionsFor && (
+        <FormQuestionnaireModal
+          row={questionsFor}
+          answers={formAnswers}
+          onSave={(updates) => {
+            onSaveFormAnswers(updates)
+            setQuestionsFor(null)
+          }}
+          onClose={() => setQuestionsFor(null)}
+        />
+      )}
 
       {showQuestionnaire && (
         <QuestionnaireModal
@@ -2555,13 +2988,21 @@ const TAX_SECTIONS = [
 ]
 
 // ─── How setup works ──────────────────────────────────
-const SETUP_STEPS: { title: string; short: string; description: string; icon: string }[] = [
+const SETUP_STEPS: { title: string; short: string; description: string; icon: string; optional?: boolean }[] = [
   {
     title: 'Add your tax registrations',
     short: 'Tax registrations',
     description:
       'Add every state where your business is registered for tax. Direct Return Filing only files returns for the states you add here.',
     icon: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7Zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5Z',
+  },
+  {
+    title: 'Add business details',
+    short: 'Business details',
+    description:
+      'Add your business address and the contact person, with their taxpayer ID number. Avalara files your returns under these details. You can skip this step.',
+    optional: true,
+    icon: 'M12 7V3H2v18h20V7H12ZM6 19H4v-2h2v2Zm0-4H4v-2h2v2Zm0-4H4V9h2v2Zm0-4H4V5h2v2Zm4 12H8v-2h2v2Zm0-4H8v-2h2v2Zm0-4H8V9h2v2Zm0-4H8V5h2v2Zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10Zm-2-8h-2v2h2v-2Zm0 4h-2v2h2v-2Z',
   },
   {
     title: 'Connect to Avalara',
@@ -2946,6 +3387,7 @@ function DirectTaxOverviewPage({
   setupDone,
   hasRegistrations,
   onAddRegistration,
+  onAddBusinessDetails,
   onConnect,
   configureFirstVisit,
   onConfigureSeen,
@@ -2955,6 +3397,7 @@ function DirectTaxOverviewPage({
   setupDone: boolean[]
   hasRegistrations: boolean
   onAddRegistration: () => void
+  onAddBusinessDetails: () => void
   onConnect: () => void
   configureFirstVisit: boolean
   onConfigureSeen: () => void
@@ -2975,7 +3418,8 @@ function DirectTaxOverviewPage({
           done={setupDone}
           buttons={{
             0: { label: 'Add Tax Registration', onClick: onAddRegistration, variant: 'primary' },
-            1: { label: 'Connect Avalara', onClick: onConnect, variant: 'primary' },
+            1: { label: 'Add Business Details', onClick: onAddBusinessDetails, variant: 'secondary' },
+            2: { label: 'Connect Avalara', onClick: onConnect, variant: 'primary' },
           }}
         />
       </div>
@@ -3088,6 +3532,9 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
   const [taxForms, setTaxForms] = useState<Record<string, string[]>>({})
   const [savedQuestionnaire, setSavedQuestionnaire] = useState<QuestionnaireAnswers | null>(null)
   const [bankAccount, setBankAccount] = useState<BankAccount | null>(null)
+  const [businessDetails, setBusinessDetails] = useState<BusinessDetails | null>(null)
+  const [formAnswers, setFormAnswers] = useState<FormAnswers>({})
+  const [showBusinessDetails, setShowBusinessDetails] = useState(false)
   const [showFirstRegistration, setShowFirstRegistration] = useState(false)
   // Opened from the setup steps: stay on the page after saving instead of jumping to the tab.
   const [stayAfterRegistration, setStayAfterRegistration] = useState(false)
@@ -3115,6 +3562,7 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
 
   const setupDone = [
     hasRegistrations,
+    businessDetails !== null,
     appPage === 'active',
     fpoaStatus === 'processing',
     bankAccount !== null,
@@ -3305,12 +3753,19 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
                   onRemoveTaxForms={handleRemoveTaxForms}
                   onDisable={handleDisable}
                   banner={creditsBanner}
+                  onAddBusinessDetails={() => setShowBusinessDetails(true)}
+                  formAnswers={formAnswers}
+                  onSaveFormAnswers={(updates) => {
+                    setFormAnswers((prev) => ({ ...prev, ...updates }))
+                    showToast('Questionnaire answers saved')
+                  }}
                 />
               ) : (
                 <DirectTaxOverviewPage
                   setupDone={setupDone}
                   hasRegistrations={hasRegistrations}
                   onAddRegistration={() => openTaxRegistration(true)}
+                  onAddBusinessDetails={() => setShowBusinessDetails(true)}
                   onConnect={() => setShowAvalaraModal(true)}
                   configureFirstVisit={!configureSeen}
                   onConfigureSeen={() => setConfigureSeen(true)}
@@ -3334,6 +3789,18 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
             if (!stayAfterRegistration) setSelectedSection('tax-registration')
           }}
           onCancel={() => setShowFirstRegistration(false)}
+        />
+      )}
+
+      {showBusinessDetails && (
+        <BusinessDetailsModal
+          initial={businessDetails}
+          onSave={(d) => {
+            setBusinessDetails(d)
+            setShowBusinessDetails(false)
+            showToast('Business details saved')
+          }}
+          onClose={() => setShowBusinessDetails(false)}
         />
       )}
 
