@@ -14,11 +14,18 @@ export type PrototypeVersion = {
 // src/versions/, fix its relative imports, and add an entry here.
 export const VERSIONS: PrototypeVersion[] = [
   {
+    id: 'v7.0',
+    label: 'v7.0',
+    date: 'In progress',
+    summary: 'Tax forms in a collapsible table per state, questionnaire link on each form',
+    App: lazy(() => import('../App-canonical')),
+  },
+  {
     id: 'v6.0',
     label: 'v6.0',
-    date: 'In progress',
-    summary: 'Matches the Figma design; Disable in ⋯ menu; setup progress stays at 5/5',
-    App: lazy(() => import('../App-canonical')),
+    date: 'Dec 11, 2026',
+    summary: 'Figma design, returns in Books, add-on credits, business details, per-form questionnaire',
+    App: lazy(() => import('./v6-0')),
   },
   {
     id: 'v5.0',

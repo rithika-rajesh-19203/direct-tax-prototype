@@ -3,18 +3,27 @@
 This file tracks what has changed in the prototype and what is planned next.
 
 **How it's maintained**
-- Every change is added under the version in progress (currently **v6.0**) as it's made.
+- Every change is added under the version in progress (currently **v7.0**) as it's made.
 - When the version in progress is ready, it's released with a date, a git tag and a commit, and the next version starts.
 - Each released version is also frozen as a copy in `src/versions/` and listed in `src/versions/registry.ts`, so it can be opened from the version dropdown in the app.
 - Ideas and requests that haven't been built yet go under **Planned**. Items move from Planned to the version in progress when work starts.
 
 ---
 
-## v6.0 — in progress
+## v7.0 — in progress
 
 **Status:** in progress, not yet released
-**Public link:** https://rithika-rajesh-19203.github.io/direct-tax-prototype/ (opens on the latest version; `?v=v5.0` opens v5.0)
-**In the app:** "v6.0 · In progress" in the version dropdown
+
+1. **Tax forms table:** each registered state's tax forms are shown in a collapsible table, and every form row has an **Answer questionnaire** link.
+
+---
+
+## v6.0 — Figma design, returns in Books, add-on credits and questionnaires
+
+**Date:** 2026-12-11
+**Tag:** `v6.0`
+**File:** `src/versions/v6-0.tsx`
+**Public link:** https://rithika-rajesh-19203.github.io/direct-tax-prototype/?v=v6.0
 
 1. **Matches the "US Direct Return TaX" Figma file:** the settings shell (top banner with search and Close Settings, Organization/Module settings navigation, Taxes column), the Configure card, every dialog and the icons, logos and illustration are taken from the design. Design assets live in `public/figma/`.
 2. **Setup progress card:** a blue header with the progress bar and "N/5 Completed", then one row per step. Finished steps show a green tick; the next step is highlighted with a solid button (Add Tax Registration, Connect Avalara, Sign FPOA, Configure Bank Account). Once the FPOA is signed, Tax forms has an **Add Tax Form** button.
