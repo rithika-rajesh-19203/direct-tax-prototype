@@ -1426,6 +1426,13 @@ const formKindFor = (code: string, form: string): FormKind => {
 
 // Answers keyed by "STATE:Form name", then by question id.
 type FormAnswers = Record<string, Record<string, string>>
+type FilingBasis = 'Cash' | 'Accrual'
+// Sample basis for the prototype: picked at random but fixed per form, so it doesn't change between renders.
+const basisFor = (key: string): FilingBasis => {
+  let h = 0
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return h % 2 ? 'Cash' : 'Accrual'
+}
 const formAnswerKey = (code: string, form: string) => `${code}:${form}`
 const isFormAnswered = (answers: FormAnswers, code: string, form: string) => {
   const a = answers[formAnswerKey(code, form)]
@@ -1435,16 +1442,20 @@ const isFormAnswered = (answers: FormAnswers, code: string, form: string) => {
 function FormQuestionnaireModal({
   row,
   answers,
+  initialForm,
   onSave,
   onClose,
 }: {
   row: NexusRow
+  initialForm?: string
   answers: FormAnswers
   onSave: (updates: FormAnswers) => void
   onClose: () => void
 }) {
-  // Open on the first form that still needs answers.
-  const [form, setForm] = useState(() => row.forms.find((f) => !isFormAnswered(answers, row.stateCode, f)) ?? row.forms[0])
+  // Open on the form whose link was clicked, else the first form that still needs answers.
+  const [form, setForm] = useState(
+    () => initialForm ?? row.forms.find((f) => !isFormAnswered(answers, row.stateCode, f)) ?? row.forms[0],
+  )
   // Drafts for every form touched while the dialog is open.
   const [drafts, setDrafts] = useState<FormAnswers>(() =>
     Object.fromEntries(row.forms.map((f) => [formAnswerKey(row.stateCode, f), { ...(answers[formAnswerKey(row.stateCode, f)] ?? {}) }])),
@@ -1779,6 +1790,65 @@ function sampleNoticesFor(r: DirectTaxReturn): TaxNotice[] {
   ]
 }
 
+// Side panel that slides in from the right, over a dimmed page.
+function SidePanel({
+  title,
+  titleId,
+  onClose,
+  footer,
+  children,
+}: {
+  title: React.ReactNode
+  titleId: string
+  onClose: () => void
+  footer?: React.ReactNode
+  children: React.ReactNode
+}) {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setShown(true))
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-50">
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`absolute inset-0 bg-[#1c233e]/40 transition-opacity duration-200 ${shown ? 'opacity-100' : 'opacity-0'}`}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`absolute inset-y-0 right-0 flex w-[480px] max-w-full flex-col bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.18)] transition-transform duration-200 ease-out ${
+          shown ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <div className="flex h-[56px] flex-shrink-0 items-center gap-2 border-b border-[#EBEAF2] bg-[#F7F7FE] pl-5 pr-3">
+          <h2 id={titleId} className="min-w-0 flex-1 text-[16px] font-semibold leading-6 text-[#101828]">
+            {title}
+          </h2>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-[4px] hover:bg-[#ececf7]"
+          >
+            <img src={FIG('dialog-close.svg')} alt="" className="h-[9.2px] w-[9.2px]" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {footer && <div className="flex h-[68px] flex-shrink-0 items-center gap-[10px] border-t border-[#EBEAF2] px-5">{footer}</div>}
+      </aside>
+    </div>
+  )
+}
+
 function ManageNoticesModal({
   taxReturn,
   notices,
@@ -1792,10 +1862,9 @@ function ManageNoticesModal({
 }) {
   const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
   return (
-    <Dialog
+    <SidePanel
       titleId="manage-notices-title"
       title="Manage Notices"
-      width="w-[720px]"
       onClose={onClose}
       footer={
         <>
@@ -1808,53 +1877,38 @@ function ManageNoticesModal({
         </>
       }
     >
-      <div className="px-5 pb-6 pt-[18px]">
+      <div className="px-5 py-4">
         <p className="text-[13px] leading-5 text-[#2d3145]">
           Notices sent to Avalara for{' '}
           <span className="font-medium">
-            {taxReturn.form}, {taxReturn.state} ({taxReturn.filingYear})
+            {taxReturn.form}, {taxReturn.state}
           </span>
-          .
         </p>
+        <p className="text-[12px] leading-[18px] text-[#6a6e85]">Filing year {taxReturn.filingYear}</p>
         {notices.length === 0 ? (
           <p className="mt-6 rounded-[8px] border border-dashed border-[#D7D5E2] px-4 py-8 text-center text-[13px] text-[#6a6e85]">
             No notices sent to Avalara for this return yet.
           </p>
         ) : (
-          <table className="mt-4 w-full table-fixed text-left">
-            <thead className="border-y border-[#e9eaf5] bg-[#fafafc]">
-              <tr>
-                <th scope="col" className="w-[40%] px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
-                  Notice
-                </th>
-                <th scope="col" className="w-[22%] px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
-                  Sent on
-                </th>
-                <th scope="col" className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {notices.map((n) => (
-                <tr key={n.id} className="border-b border-[#f0f1fa] align-top">
-                  <td className="px-3 py-3 text-[13px] leading-5 text-[#222536]">
-                    <span className="font-medium">{n.title}</span>
-                    <span className="mt-0.5 block text-[12px] leading-[18px] text-[#6a6e85]">{n.reason}</span>
-                  </td>
-                  <td className="px-3 py-3 text-[13px] leading-5 text-[#222536]">{fmt(n.createdAt)}</td>
-                  <td className="px-3 py-3">
-                    <span className={`inline-block rounded-[4px] px-2 py-0.5 text-[12px] font-medium leading-5 ${NOTICE_STATUS_STYLE[n.status]}`}>
-                      {n.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="mt-4 flex flex-col gap-2.5" aria-label="Notices">
+            {notices.map((n) => (
+              <li key={n.id} className="rounded-[8px] border border-[#e9eaf5] px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 text-[13px] font-medium leading-5 text-[#222536]">{n.title}</p>
+                  <span
+                    className={`flex-shrink-0 rounded-[4px] px-2 py-0.5 text-[12px] font-medium leading-5 ${NOTICE_STATUS_STYLE[n.status]}`}
+                  >
+                    {n.status}
+                  </span>
+                </div>
+                <p className="mt-1 text-[12px] leading-[18px] text-[#4a5565]">{n.reason}</p>
+                <p className="mt-2 text-[12px] leading-4 text-[#6a6e85]">Sent on {fmt(n.createdAt)}</p>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
-    </Dialog>
+    </SidePanel>
   )
 }
 
@@ -2421,7 +2475,9 @@ function DirectTaxActivePage({
   // State code the New Tax Form dialog opens on; null when closed.
   const [taxFormFor, setTaxFormFor] = useState<string | null>(null)
   // Row whose per-form questionnaire is open.
-  const [questionsFor, setQuestionsFor] = useState<NexusRow | null>(null)
+  const [questionsFor, setQuestionsFor] = useState<{ row: NexusRow; form: string } | null>(null)
+  // States whose forms table is collapsed; every table starts open.
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [fpoaModalOpen, setFpoaModalOpen] = useState(false)
   // Once opened, the Acrobat Sign frame stays mounted so the signed agreement can be
   // reopened in the same session (with Adobe's download option).
@@ -2539,80 +2595,136 @@ function DirectTaxActivePage({
                 </p>
               </div>
             ) : (
-              <ul>
+              <div>
                 {rowsWithForms.map((row) => {
                   const catalog = formsForRegion(row.stateCode)
+                  const open = !collapsed[row.stateCode]
+                  const tableId = `forms-table-${row.stateCode}`
+                  // Forms the questionnaire suggested for this state (only states it marked as having nexus).
+                  const suggested =
+                    questionnaire && questionnaire.nexus.includes(row.stateCode) ? suggestFormsFor(questionnaire, row.stateCode) : []
                   return (
-                    <li key={row.id} className="flex flex-wrap items-start gap-x-3 border-b border-[#F0F1FA] px-4 py-3 last:border-b-0">
-                      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[6px] bg-[#f0f1fa] text-[11px] font-semibold text-[#3a3e53]">
-                        {row.stateCode}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-medium leading-5 text-[#282b3d]">
-                          {row.state}
-                          {row.registeredOn && (
-                            <span className="ml-2 text-[12px] font-normal text-[#6a6e85]">
-                              Registered {formatIsoDate(row.registeredOn)}
-                            </span>
-                          )}
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {row.forms.map((form) => (
-                            <span
-                              key={form}
-                              title={catalog.find((f) => f.name === form)?.description}
-                              className="inline-flex items-center gap-1 rounded-[4px] border border-[#e9eaf5] bg-[#f0f1fa] px-1.5 py-[2px] text-[13px] leading-[18px] text-[#202432]"
-                            >
-                              {form}
-                              {isFormAnswered(formAnswers, row.stateCode, form) && (
-                                <svg viewBox="0 0 24 24" className="h-3 w-3 fill-[#197B55]" aria-label="questionnaire answered">
-                                  <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
-                                </svg>
-                              )}
-                            </span>
-                          ))}
+                    <div key={row.id} className="border-b border-[#F0F1FA] last:border-b-0">
+                      <div className="flex items-center gap-3 px-4 py-3">
+                        <button
+                          onClick={() => setCollapsed((c) => ({ ...c, [row.stateCode]: open }))}
+                          aria-expanded={open}
+                          aria-controls={tableId}
+                          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            className={`h-4 w-4 flex-shrink-0 fill-[#71758f] transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
+                            aria-hidden="true"
+                          >
+                            <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+                          </svg>
+                          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[6px] bg-[#f0f1fa] text-[11px] font-semibold text-[#3a3e53]">
+                            {row.stateCode}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="text-[13px] font-medium leading-5 text-[#282b3d]">{row.state}</span>
+                            {row.registeredOn && (
+                              <span className="ml-2 text-[12px] text-[#6a6e85]">Registered {formatIsoDate(row.registeredOn)}</span>
+                            )}
+                          </span>
+                          <span className="rounded-[4px] bg-[#f0f1fa] px-1.5 text-[12px] leading-5 text-[#3a3e53]">
+                            {row.forms.length} form{row.forms.length !== 1 ? 's' : ''}
+                          </span>
+                        </button>
+                        <div className="flex flex-shrink-0 items-center gap-4">
+                          <button onClick={() => openNewTaxForm(row.stateCode)} className={LINK_BLUE}>
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => onRemoveTaxForms(row.stateCode)}
+                            className="text-[13px] font-medium text-[#d6141d] hover:underline"
+                          >
+                            Remove
+                          </button>
                         </div>
                       </div>
-                      <div className="flex flex-shrink-0 items-center gap-4 pt-0.5">
-                        <button onClick={() => openNewTaxForm(row.stateCode)} className={LINK_BLUE}>
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => onRemoveTaxForms(row.stateCode)}
-                          className="text-[13px] font-medium text-[#d6141d] hover:underline"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                        {(() => {
-                          const answered = row.forms.filter((f) => isFormAnswered(formAnswers, row.stateCode, f)).length
-                          const complete = answered === row.forms.length
-                          return (
-                            <button
-                              onClick={() => setQuestionsFor(row)}
-                              className="ml-10 mt-2.5 flex w-[calc(100%-40px)] items-center gap-2.5 rounded-[8px] border border-[#e9eaf5] bg-[#fafafc] px-3 py-2 text-left hover:border-[#d7d9e8] hover:bg-[#f5f6fc]"
-                            >
-                              <img src={FIG('questionnaire-icon.svg')} alt="" className="h-4 w-4 flex-shrink-0" />
-                              <span className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-[#282b3d]">
-                                Answer for questionnaire
-                              </span>
-                              <span
-                                className={`flex-shrink-0 rounded-[4px] px-1.5 text-[12px] font-medium leading-5 ${
-                                  complete ? 'bg-[#f0fcf7] text-[#197B55]' : 'bg-[#f0f1fa] text-[#3a3e53]'
-                                }`}
-                              >
-                                {answered}/{row.forms.length} forms answered
-                              </span>
-                              <svg viewBox="0 0 24 24" className="h-4 w-4 flex-shrink-0 fill-[#71758f]" aria-hidden="true">
-                                <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
-                              </svg>
-                            </button>
-                          )
-                        })()}
-                    </li>
+                      {open && (
+                        <div id={tableId} className="px-4 pb-4">
+                          <table className="w-full table-fixed overflow-hidden rounded-[8px] border border-[#e9eaf5] text-left">
+                            <caption className="sr-only">Tax forms for {row.state}</caption>
+                            <thead className="bg-[#fafafc]">
+                              <tr className="border-b border-[#e9eaf5]">
+                                <th scope="col" className="w-[22%] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
+                                  Form
+                                </th>
+                                <th scope="col" className="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
+                                  Type
+                                </th>
+                                <th scope="col" className="w-[15%] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
+                                  Basis
+                                </th>
+                                <th scope="col" className="w-[18%] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">
+                                  Status
+                                </th>
+                                <th scope="col" className="w-[22%] px-3 py-2">
+                                  <span className="sr-only">Actions</span>
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {row.forms.map((form) => {
+                                const done = isFormAnswered(formAnswers, row.stateCode, form)
+                                return (
+                                  <tr key={form} className="border-b border-[#f0f1fa] last:border-b-0">
+                                    <td className="px-3 py-2.5 text-[13px] font-medium leading-5 text-[#202432]">
+                                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                                        {form}
+                                        {suggested.includes(form) && (
+                                          <span
+                                            title="Suggested by the tax questionnaire"
+                                            className="rounded-[4px] bg-[#f4f0ff] px-1.5 text-[11px] font-medium leading-[18px] text-[#6941c6]"
+                                          >
+                                            Suggested
+                                          </span>
+                                        )}
+                                      </span>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-[13px] leading-5 text-[#4a5565]">
+                                      {catalog.find((f) => f.name === form)?.description ?? '—'}
+                                    </td>
+                                    <td className="px-3 py-2.5 text-[13px] leading-5 text-[#202432]">
+                                      {basisFor(formAnswerKey(row.stateCode, form))}
+                                    </td>
+                                    <td className="px-3 py-2.5">
+                                      <span
+                                        className={`inline-flex items-center gap-1 rounded-[4px] px-1.5 text-[12px] font-medium leading-5 ${
+                                          done ? 'bg-[#f0fcf7] text-[#197B55]' : 'bg-[#f0f1fa] text-[#6a6e85]'
+                                        }`}
+                                      >
+                                        {done && (
+                                          <svg viewBox="0 0 24 24" className="h-3 w-3 fill-current" aria-hidden="true">
+                                            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+                                          </svg>
+                                        )}
+                                        {done ? 'Configured' : 'Not configured'}
+                                      </span>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-right">
+                                      <button
+                                        onClick={() => setQuestionsFor({ row, form })}
+                                        aria-label={`${done ? 'Edit answers' : 'Answer questionnaire'} for ${form}`}
+                                        className={LINK_BLUE}
+                                      >
+                                        {done ? 'Edit answers' : 'Answer questionnaire'}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
                   )
                 })}
-              </ul>
+              </div>
             )}
           </div>
         </section>
@@ -2621,7 +2733,8 @@ function DirectTaxActivePage({
 
       {questionsFor && (
         <FormQuestionnaireModal
-          row={questionsFor}
+          row={questionsFor.row}
+          initialForm={questionsFor.form}
           answers={formAnswers}
           onSave={(updates) => {
             onSaveFormAnswers(updates)

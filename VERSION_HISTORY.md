@@ -14,7 +14,13 @@ This file tracks what has changed in the prototype and what is planned next.
 
 **Status:** in progress, not yet released
 
-1. **Tax forms table:** each registered state's tax forms are shown in a collapsible table, and every form row has an **Answer questionnaire** link.
+1. **Tax forms table:** in *Tax forms by nexus*, each registered state is a collapsible group.
+    - **Header:** a chevron, the state, its registration date, and a form count, plus Edit and Remove.
+    - **Table:** columns **Form**, **Type**, **Basis** and **Status** (*Configured* once the form's questionnaire is answered, otherwise *Not configured*). **Basis** shows *Cash* or *Accrual* as plain text; for the prototype it's picked at random per form and stays the same each time. Each row has an **Answer questionnaire** link, which reads **Edit answers** once the form is answered.
+    - **Questionnaire link:** opens the questionnaire dialog already set to that form. Tables start open, and clicking a state's header collapses or expands it.
+    - **Replaces:** the form chips and the single "Answer for questionnaire" strip from v6.0.
+2. **Manage notices as a side panel:** in the Books returns list, **Manage notices** opens a panel from the right instead of a centered dialog. Each notice is a card with its title, status pill, reason and "Sent on" date. **Create tax notice** stays in the panel footer; after saving, the panel comes back with the new notice at the top. Escape, the close button or a click outside closes it.
+3. **Suggested tag:** in the tax forms table, a form the tax questionnaire suggested for that state shows a small purple **Suggested** tag next to its name. Forms added by hand have no tag. The tags follow the latest questionnaire answers.
 
 ---
 
