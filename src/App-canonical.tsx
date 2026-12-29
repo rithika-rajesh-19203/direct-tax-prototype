@@ -2170,13 +2170,19 @@ const BOOKS_NAV: { label: string; icon: string; expandable?: boolean; children?:
   { label: 'Documents', icon: 'documents' },
 ]
 
+type ModulePage = 'home' | 'returns'
+
 function BooksShell({
   headerSlot,
   onOpenSettings,
+  page,
+  onNavigate,
   children,
 }: {
   headerSlot?: React.ReactNode
   onOpenSettings: () => void
+  page: ModulePage
+  onNavigate: (page: ModulePage) => void
   children: React.ReactNode
 }) {
   return (
@@ -2241,8 +2247,14 @@ function BooksShell({
               <li key={item.label}>
                 <button
                   aria-expanded={item.children ? true : undefined}
+                  aria-current={item.label === 'Home' && page === 'home' ? 'page' : undefined}
+                  onClick={item.label === 'Home' ? () => onNavigate('home') : undefined}
                   className={`flex h-9 w-full items-center gap-2.5 rounded-[6px] pr-3 text-left text-[14px] ${
-                    item.children ? 'bg-[#eceef7] font-medium' : 'hover:bg-[#eceef7]'
+                    item.label === 'Home' && page === 'home'
+                      ? 'bg-[#408dfb] font-medium text-white [&_svg]:text-white'
+                      : item.children
+                        ? 'bg-[#eceef7] font-medium'
+                        : 'hover:bg-[#eceef7]'
                   }`}
                 >
                   <span className="flex w-4 justify-center text-[#6a6e85]">
@@ -2258,8 +2270,11 @@ function BooksShell({
                     {item.children.map((child) => (
                       <li key={child}>
                         <button
-                          aria-current="page"
-                          className="flex h-9 w-full items-center rounded-[6px] bg-[#408dfb] pl-[52px] pr-3 text-left text-[14px] font-medium text-white"
+                          aria-current={page === 'returns' ? 'page' : undefined}
+                          onClick={() => onNavigate('returns')}
+                          className={`flex h-9 w-full items-center rounded-[6px] pl-[52px] pr-3 text-left text-[14px] ${
+                            page === 'returns' ? 'bg-[#408dfb] font-medium text-white' : 'hover:bg-[#eceef7]'
+                          }`}
                         >
                           {child}
                         </button>
@@ -2273,6 +2288,498 @@ function BooksShell({
         </nav>
 
         <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+      </div>
+    </div>
+  )
+}
+
+// ─── Home dashboard in the Books module ───────────────
+const CHART_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+function DashCard({
+  title,
+  action,
+  className = '',
+  children,
+}: {
+  title: string
+  action?: React.ReactNode
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className={`flex flex-col overflow-hidden rounded-[12px] border border-[#e9eaf5] bg-white ${className}`}>
+      <div className="flex h-[52px] flex-shrink-0 items-center justify-between border-b border-[#e9eaf5] bg-[#f7f7fb] px-5">
+        <h2 className="text-[16px] font-medium text-[#21263c]">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function PeriodPicker({ label = 'This Fiscal Year' }: { label?: string }) {
+  return (
+    <button className="flex items-center gap-1 text-[13px] text-[#6a6e85] hover:text-[#21263c]">
+      {label}
+      <LineIcon name="chevron" className="h-3 w-3 rotate-90" />
+    </button>
+  )
+}
+
+function NewLink() {
+  return (
+    <button className="flex items-center gap-1 text-[13px] font-medium text-[#21263c]">
+      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#408dfb] text-white">
+        <LineIcon name="plus" className="h-2.5 w-2.5" />
+      </span>
+      New
+    </button>
+  )
+}
+
+function ReceivablesCard({ title, label, total }: { title: string; label: string; total: string }) {
+  return (
+    <DashCard title={title} action={<NewLink />}>
+      <div className="px-5 pb-5 pt-4">
+        <p className="text-[13px] text-[#6a6e85]">{label}</p>
+        <p className="mt-1 text-[20px] font-medium text-[#21263c]">{total}</p>
+        <div className="mt-3 h-[10px] rounded-[2px] bg-[#f68a1f]" aria-hidden="true" />
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-[2px] bg-[#408dfb]" aria-hidden="true" />
+            Current : <span className="font-medium">$0.00</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-[2px] bg-[#f68a1f]" aria-hidden="true" />
+            Overdue : <span className="font-medium">{total}</span>
+          </span>
+        </div>
+      </div>
+    </DashCard>
+  )
+}
+
+function CashFlowCard() {
+  // Closing balance per month, in thousands.
+  const points = [-476, -476, -476, -477, -477, -478, -478, -479, -480, -484, -485, -485, -485]
+  const w = 620
+  const h = 180
+  const y = (v: number) => (-v / 500) * h
+  const path = points.map((v, i) => `${(i / (points.length - 1)) * w},${y(v)}`).join(' ')
+  const stats = [
+    { label: 'Cash as on 01 Jan 2026', value: '$-476,848.74', dot: 'bg-[#c3c5d3]' },
+    { label: 'Incoming', value: '$3,830.40 ( + )', dot: 'bg-[#22A06B]' },
+    { label: 'Outgoing', value: '$12,434.11 ( - )', dot: 'bg-[#e0475b]' },
+    { label: 'Cash as on 31 Dec 2026', value: '$-485,452.45 ( = )', dot: 'bg-[#408dfb]' },
+  ]
+  return (
+    <DashCard title="Cash Flow" action={<PeriodPicker />}>
+      <div className="flex gap-6 px-5 py-5">
+        <div className="min-w-0 flex-1">
+          <svg viewBox={`-40 -10 ${w + 50} ${h + 34}`} className="h-[220px] w-full" aria-label="Cash flow chart" role="img">
+            {[0, -100, -200, -300, -400].map((t) => (
+              <g key={t}>
+                <line x1={0} x2={w} y1={y(t)} y2={y(t)} stroke="#eef0f7" />
+                <text x={-8} y={y(t) + 3} textAnchor="end" fontSize="9" fill="#6a6e85">
+                  {t === 0 ? '0' : `${t} K`}
+                </text>
+              </g>
+            ))}
+            <polygon points={`0,0 ${path} ${w},0`} fill="#eaf2ff" />
+            <polyline points={path} fill="none" stroke="#408dfb" strokeWidth="1.5" />
+            {CHART_MONTHS.map((m, i) => (
+              <text key={m} x={((i + 1) / 13) * w} y={h + 22} textAnchor="middle" fontSize="9" fill="#6a6e85">
+                {m}
+              </text>
+            ))}
+          </svg>
+        </div>
+        <ul className="flex w-[210px] flex-shrink-0 flex-col justify-center gap-4 text-right">
+          {stats.map((s) => (
+            <li key={s.label}>
+              <p className="flex items-center justify-end gap-1.5 text-[12px] text-[#6a6e85]">
+                <span className={`h-2 w-2 rounded-[2px] ${s.dot}`} aria-hidden="true" />
+                {s.label}
+              </p>
+              <p className="mt-0.5 text-[15px] font-medium text-[#21263c]">{s.value}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </DashCard>
+  )
+}
+
+function IncomeExpenseCard() {
+  const income = [0.5, 0, 0, 0, 0, 1.0, 0.2, 0, 0, 0, 0, 0]
+  const expense = [0.7, 0.7, 1.4, 0.6, 0.6, 0.6, 0.7, 3.5, 8.4, 1.1, 1.2, 0.2]
+  const max = 9
+  return (
+    <DashCard title="Income and Expense" action={<PeriodPicker />}>
+      <div className="flex-1 px-5 pb-4 pt-4">
+        <div className="flex gap-8">
+          <div>
+            <p className="flex items-center gap-1.5 text-[12px] text-[#6a6e85]">
+              <span className="h-2 w-2 rounded-[2px] bg-[#22A06B]" aria-hidden="true" />
+              Total Income
+            </p>
+            <p className="mt-0.5 text-[16px] font-medium">$880.11</p>
+          </div>
+          <div>
+            <p className="flex items-center gap-1.5 text-[12px] text-[#6a6e85]">
+              <span className="h-2 w-2 rounded-[2px] bg-[#e0475b]" aria-hidden="true" />
+              Total Expenses
+            </p>
+            <p className="mt-0.5 text-[16px] font-medium">$21,025.57</p>
+          </div>
+        </div>
+        <div className="mt-5 flex h-[150px] items-end gap-2 border-b border-[#e9eaf5]" role="img" aria-label="Income and expense by month">
+          {CHART_MONTHS.map((m, i) => (
+            <div key={m} className="flex h-full flex-1 items-end justify-center gap-[2px]">
+              <span className="w-[8px] rounded-t-[1px] bg-[#22A06B]" style={{ height: `${(income[i] / max) * 100}%` }} />
+              <span className="w-[8px] rounded-t-[1px] bg-[#e0475b]" style={{ height: `${(expense[i] / max) * 100}%` }} />
+            </div>
+          ))}
+        </div>
+        <div className="mt-1.5 flex gap-2 text-[10px] text-[#6a6e85]">
+          {CHART_MONTHS.map((m) => (
+            <span key={m} className="flex-1 text-center">
+              {m}
+            </span>
+          ))}
+        </div>
+        <p className="mt-4 text-[11px] text-[#6a6e85]">* Income and expense values displayed are exclusive of taxes.</p>
+      </div>
+    </DashCard>
+  )
+}
+
+const money = (n: number) => `\$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+function TopExpensesCard() {
+  const items = [
+    { label: 'Sales Tax Expense', value: 7900, color: '#22A06B' },
+    { label: 'Inventory', value: 2800, color: '#f68a1f' },
+    { label: 'Cost of Goods Sold', value: 2281.8, color: '#2b6fd6' },
+    { label: 'Advertising And Marketing', value: 500, color: '#f2b51c' },
+    { label: 'FreeLancer Account', value: 100, color: '#8e5bd1' },
+    { label: 'Others', value: 173.75, color: '#3fc3e6' },
+  ]
+  const total = items.reduce((s, i) => s + i.value, 0)
+  const r = 54
+  const c = 2 * Math.PI * r
+  let offset = 0
+  return (
+    <DashCard title="Top Expenses" action={<PeriodPicker />}>
+      <div className="flex flex-1 items-center gap-6 px-5 py-5">
+        <div className="relative h-[150px] w-[150px] flex-shrink-0">
+          <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90" aria-hidden="true">
+            {items.map((it) => {
+              const len = (it.value / total) * c
+              const seg = (
+                <circle
+                  key={it.label}
+                  cx="70"
+                  cy="70"
+                  r={r}
+                  fill="none"
+                  stroke={it.color}
+                  strokeWidth="14"
+                  strokeDasharray={`${Math.max(len - 1.5, 0.5)} ${c}`}
+                  strokeDashoffset={-offset}
+                />
+              )
+              offset += len
+              return seg
+            })}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-[10px] text-[#6a6e85]">All Expenses</span>
+            <span className="text-[15px] font-medium">{money(total)}</span>
+          </div>
+        </div>
+        <ul className="min-w-0 flex-1 space-y-2.5 text-[13px]">
+          {items.map((it) => (
+            <li key={it.label} className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 flex-shrink-0 rounded-[2px]" style={{ background: it.color }} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{it.label}</span>
+              <span className="font-medium">{money(it.value)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </DashCard>
+  )
+}
+
+function BankAccountsCard() {
+  const accounts = [
+    { name: 'Bank-1', balance: '$-275,695.33', note: '29 Uncategorized Transactions' },
+    { name: 'Business Checking', balance: '$-50,384.39' },
+    { name: 'Bank Demo', balance: '$-1,779.45', note: '1 Uncategorized Transaction' },
+    { name: 'Joint Savings - 7159', balance: '$-17,763.40' },
+  ]
+  return (
+    <DashCard title="Bank and Credit Cards">
+      <div className="flex items-center justify-between bg-[#fff6ec] px-5 py-2.5 text-[13px]">
+        <span>⚠ 4343 Uncategorized Transactions</span>
+        <button className="font-medium text-[#21263c] hover:underline">Categorize now ›</button>
+      </div>
+      <ul className="px-5">
+        {accounts.map((a) => (
+          <li key={a.name} className="flex justify-between gap-4 border-b border-[#f0f1fa] py-3 text-[14px] last:border-0">
+            <span>
+              {a.name}
+              {a.note && <span className="block text-[13px] text-[#6a6e85]">{a.note}</span>}
+            </span>
+            <span className="font-medium">{a.balance}</span>
+          </li>
+        ))}
+      </ul>
+    </DashCard>
+  )
+}
+
+// Monthly filing rules, dated from today to the next time each one applies.
+interface ScheduleItem {
+  id: string
+  date: Date
+  // Shown as "1–7" instead of a single day.
+  dayLabel?: string
+  title: string
+  detail: string
+  done?: boolean
+  action?: { label: string; onClick: () => void }
+}
+
+function filingSchedule(today: Date, fpoaSigned: boolean, onOpenSettings: () => void): ScheduleItem[] {
+  const y = today.getFullYear()
+  const m = today.getMonth()
+  const d = today.getDate()
+  // This month's day, or next month's once it has passed.
+  const next = (day: number) => (d <= day ? new Date(y, m, day) : new Date(y, m + 1, day))
+  const items: ScheduleItem[] = [
+    {
+      id: 'fpoa',
+      date: next(20),
+      title: 'FPOA signing',
+      detail: 'Sign the Filing Power of Attorney (FPOA) by the 20th of the current month to file the previous month’s returns.',
+      done: fpoaSigned,
+      action: fpoaSigned ? undefined : { label: 'Sign now', onClick: onOpenSettings },
+    },
+    {
+      id: 'approval',
+      date: new Date(y, m + 1, 0),
+      title: 'Tax form approval',
+      detail: 'Once configured, a tax form must be approved by the end of the current month to file the previous month’s returns.',
+      action: { label: 'Review', onClick: onOpenSettings },
+    },
+    {
+      id: 'push',
+      date: next(7),
+      dayLabel: '1–7',
+      title: 'Transaction push',
+      detail: 'The previous month’s transactions are pushed between the 1st and 7th of each month.',
+    },
+    {
+      id: 'generation',
+      date: next(10),
+      title: 'Return generation',
+      detail: 'Returns are generated on the 10th of every month.',
+    },
+  ]
+  return items.sort((a, b) => a.date.getTime() - b.date.getTime())
+}
+
+function DateBox({ date, dayLabel }: { date: Date; dayLabel?: string }) {
+  return (
+    <span className="w-[56px] flex-shrink-0 self-start overflow-hidden rounded-[6px] border border-[#e1e2ee] text-center">
+      <span className="block bg-[#f7f7fb] py-0.5 text-[11px] uppercase text-[#3a3e53]">
+        {date.toLocaleDateString('en-US', { month: 'short' })}
+      </span>
+      <span className={`block py-1 font-semibold text-[#1c2a52] ${dayLabel ? 'text-[14px] leading-[25px]' : 'text-[17px]'}`}>
+        {dayLabel ?? date.getDate()}
+      </span>
+    </span>
+  )
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="bg-[#fbfbfd] px-5 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#6a6e85]">{children}</h3>
+  )
+}
+
+function UpcomingTaxDeadlinesCard({
+  returns,
+  setUp,
+  fpoaSigned,
+  onFile,
+  onSetUp,
+}: {
+  returns: DirectTaxReturn[]
+  setUp: boolean
+  fpoaSigned: boolean
+  onFile: () => void
+  onSetUp: () => void
+}) {
+  const due = returns
+    .filter((r) => r.status !== 'Filed')
+    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime() || a.state.localeCompare(b.state))
+  const schedule = filingSchedule(new Date(), fpoaSigned, onSetUp)
+  const year = due.length ? new Date(due[0].dueDate).getFullYear() : new Date().getFullYear() + 1
+  return (
+    <DashCard title="Upcoming Tax Deadlines" className="h-full">
+      <div className="flex flex-shrink-0 items-center gap-2 border-b border-[#e9eaf5] px-5 py-3 text-[13px] text-[#6a6e85]">
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="1.6" aria-hidden="true">
+          <rect x="4" y="5" width="16" height="15" rx="2" />
+          <path d="M4 10h16M8 3v4m8-4v4" strokeLinecap="round" />
+        </svg>
+        Filing Year - {year}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto" data-testid="deadlines-scroll">
+        <section aria-label="Filing schedule">
+          <SectionLabel>Filing schedule</SectionLabel>
+          <ul>
+            {schedule.map((s) => (
+              <li key={s.id} className="flex gap-4 border-b border-[#f0f1fa] px-5 py-3.5">
+                <DateBox date={s.date} dayLabel={s.dayLabel} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 text-[14px] leading-5 text-[#21263c]">
+                    {s.title}
+                    {s.done && (
+                      <span className="rounded-[4px] bg-[#f0fcf7] px-1.5 text-[11px] font-medium leading-[18px] text-[#197B55]">Signed</span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] leading-[18px] text-[#6a6e85]">{s.detail}</span>
+                  {s.action && (
+                    <button onClick={s.action.onClick} className="mt-1 flex items-center gap-0.5 text-[12px] font-medium text-[#408dfb] hover:underline">
+                      {s.action.label}
+                      <LineIcon name="chevron" className="h-3 w-3" />
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="flex gap-2 border-b border-[#f0f1fa] bg-[#fff8ec] px-5 py-2.5 text-[12px] leading-[18px] text-[#7a4b00]">
+            <svg viewBox="0 0 24 24" className="mt-px h-4 w-4 flex-shrink-0 fill-none stroke-current" strokeWidth="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5m0 3h.01" strokeLinecap="round" />
+            </svg>
+            <span>
+              <span className="font-medium">Cancellation:</span> An approved tax form can’t be cancelled.
+            </span>
+          </p>
+        </section>
+
+        <section aria-label="Returns due">
+          <SectionLabel>Returns due</SectionLabel>
+          {due.length === 0 ? (
+            <div className="px-6 py-8 text-center">
+              <p className="text-[14px] font-medium text-[#21263c]">{setUp ? 'You’re all caught up' : 'No returns to track yet'}</p>
+              <p className="mt-1 text-[13px] leading-5 text-[#6a6e85]">
+                {setUp
+                  ? 'Every direct tax return due this year has been filed.'
+                  : 'Set up Direct Return Filing and add tax forms to see when your returns are due.'}
+              </p>
+              {!setUp && (
+                <button onClick={onSetUp} className="mt-3 text-[13px] font-medium text-[#408dfb] hover:underline">
+                  Set up Direct Return Filing
+                </button>
+              )}
+            </div>
+          ) : (
+            <ul aria-label="Upcoming tax deadlines">
+              {due.map((r) => (
+                <li key={r.id} className="flex items-center gap-4 border-b border-[#f0f1fa] px-5 py-3.5 last:border-0">
+                  <DateBox date={new Date(r.dueDate)} />
+                  <span className="min-w-0 flex-1 text-[14px] leading-5 text-[#21263c]">
+                    {r.form}
+                    <span className="block text-[12px] text-[#6a6e85]">{r.state}</span>
+                  </span>
+                  <button
+                    onClick={onFile}
+                    className="flex flex-shrink-0 items-center gap-1 text-[13px] font-medium text-[#21263c] hover:text-[#408dfb]"
+                  >
+                    File Now
+                    <LineIcon name="chevron" className="h-3.5 w-3.5 text-[#408dfb]" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </DashCard>
+  )
+}
+
+function HomeDashboard({
+  returns,
+  setUp,
+  fpoaSigned,
+  onFile,
+  onSetUp,
+}: {
+  returns: DirectTaxReturn[]
+  setUp: boolean
+  fpoaSigned: boolean
+  onFile: () => void
+  onSetUp: () => void
+}) {
+  const tabs = ['Dashboard', 'Getting Started', 'Recent Updates']
+  return (
+    <div className="min-h-full bg-[#fbfbfd]">
+      <div className="border-b border-[#e9eaf5] bg-white px-6 pt-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#e9eaf5] text-[13px] font-semibold text-[#21263c]">
+            US
+          </span>
+          <div>
+            <h1 className="text-[18px] font-medium text-[#21263c]">Hello, Rithika</h1>
+            <p className="text-[13px] text-[#6a6e85]">US - Corporation</p>
+          </div>
+        </div>
+        <div className="mt-4 flex gap-7">
+          {tabs.map((t, i) => (
+            <button
+              key={t}
+              aria-current={i === 0 ? 'page' : undefined}
+              className={`-mb-px border-b-[3px] pb-2.5 text-[14px] ${
+                i === 0 ? 'border-[#408dfb] font-medium text-[#21263c]' : 'border-transparent text-[#3a3e53] hover:text-[#21263c]'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-5 p-6">
+        {/* First two rows, with the deadlines widget beside them. Its height follows those rows; longer lists scroll inside it. */}
+        <div className="flex gap-5">
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-5">
+            <ReceivablesCard title="Total Receivables" label="Total Unpaid Invoices" total="$775,740.70" />
+            <ReceivablesCard title="Total Payables" label="Total Unpaid Bills" total="$78,100.71" />
+            <div className="col-span-2">
+              <CashFlowCard />
+            </div>
+          </div>
+          <aside className="relative w-[340px] flex-shrink-0">
+            <div className="absolute inset-0">
+              <UpcomingTaxDeadlinesCard returns={returns} setUp={setUp} fpoaSigned={fpoaSigned} onFile={onFile} onSetUp={onSetUp} />
+            </div>
+          </aside>
+        </div>
+        <div className="grid grid-cols-2 gap-5">
+          <IncomeExpenseCard />
+          <TopExpensesCard />
+          <div className="col-span-2">
+            <BankAccountsCard />
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -3633,6 +4140,7 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
   const [appPage, setAppPage] = useState<AppPage>('overview')
   // Settings (where Direct Return Filing is set up) or the Books module (where its returns are filed).
   const [view, setView] = useState<'settings' | 'module'>('settings')
+  const [modulePage, setModulePage] = useState<ModulePage>('returns')
   const openDirectTaxSettings = () => {
     setSelectedSection('direct-tax')
     setView('settings')
@@ -3811,7 +4319,16 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
     const rowsWithForms = registeredRows.filter((r) => r.forms.length > 0)
     return (
       <>
-        <BooksShell headerSlot={headerSlot} onOpenSettings={openDirectTaxSettings}>
+        <BooksShell headerSlot={headerSlot} onOpenSettings={openDirectTaxSettings} page={modulePage} onNavigate={setModulePage}>
+          {modulePage === 'home' ? (
+            <HomeDashboard
+              returns={appPage === 'active' ? returnsFor(rowsWithForms, filedOn) : []}
+              setUp={appPage === 'active' && rowsWithForms.length > 0}
+              fpoaSigned={fpoaStatus === 'processing'}
+              onFile={() => setModulePage('returns')}
+              onSetUp={openDirectTaxSettings}
+            />
+          ) : (
           <AddonGate availed={addon.availed} onAvail={() => setPurchase('avail')}>
             <DirectReturnsPage
               rows={rowsWithForms}
@@ -3823,6 +4340,7 @@ export default function AppCanonical({ headerSlot }: { headerSlot?: React.ReactN
               onFileReturn={handleFileReturn}
             />
           </AddonGate>
+          )}
         </BooksShell>
         {addonOverlays}
         {toastEl}

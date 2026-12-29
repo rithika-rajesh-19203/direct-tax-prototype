@@ -21,6 +21,16 @@ This file tracks what has changed in the prototype and what is planned next.
     - **Replaces:** the form chips and the single "Answer for questionnaire" strip from v6.0.
 2. **Manage notices as a side panel:** in the Books returns list, **Manage notices** opens a panel from the right instead of a centered dialog. Each notice is a card with its title, status pill, reason and "Sent on" date. **Create tax notice** stays in the panel footer; after saving, the panel comes back with the new notice at the top. Escape, the close button or a click outside closes it.
 3. **Suggested tag:** in the tax forms table, a form the tax questionnaire suggested for that state shows a small purple **Suggested** tag next to its name. Forms added by hand have no tag. The tags follow the latest questionnaire answers.
+4. **Home dashboard:** **Home** in the Books sidebar opens a dashboard with Total Receivables, Total Payables, Cash Flow, Income and Expense, Top Expenses, and Bank and Credit Cards. These widgets use sample figures.
+    - **Upcoming Tax Deadlines:** this widget sits in a column on the right, beside the first two rows (Receivables and Payables, then Cash Flow), and ends at the bottom of the Cash Flow card. A longer list scrolls inside the widget. The rows below it span the full width. It lists each direct tax return still to be filed, showing the due date in a calendar box, the form and state, and a **File Now** link that opens Direct Return Filing.
+    - **Filing schedule:** the top of the widget lists the monthly rules, each dated to the next time it applies and sorted by date:
+        - **FPOA signing** by the 20th. It shows *Signed* once the FPOA is signed, and **Sign now** before that.
+        - **Tax form approval** by the end of the month, with a **Review** link.
+        - **Transaction push** between the 1st and 7th.
+        - **Return generation** on the 10th.
+        - An amber note below the list says an approved tax form can't be cancelled.
+    - **Returns due:** listed below the filing schedule. The whole widget scrolls as one list.
+    - **Empty states:** before setup, the widget prompts the user to set up Direct Return Filing. Once every return is filed, it says the user is all caught up.
 
 ---
 
