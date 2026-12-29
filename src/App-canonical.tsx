@@ -629,6 +629,69 @@ function AvalaraModal({ onConnect, onCancel }: { onConnect: () => void; onCancel
   )
 }
 
+// Shown before the tax form picker: the filing rules the user agrees to before adding a form.
+const FILING_CONFIRM_POINTS = [
+  'Sign the Filing Power of Attorney (FPOA) by the 20th of the current month to file the previous month’s returns.',
+  'Once configured, a tax form must be approved by the end of the current month to file the previous month’s returns.',
+  'An approved tax form can’t be cancelled.',
+  'The previous month’s transactions are pushed between the 1st and 7th of each month.',
+  'Returns are generated on the 10th of every month.',
+]
+
+function FilingConfirmModal({ onProceed, onCancel }: { onProceed: () => void; onCancel: () => void }) {
+  const [agreed, setAgreed] = useState(false)
+  return (
+    <Dialog
+      align="center"
+      radius="rounded-[16px]"
+      titleId="filing-confirm-title"
+      onClose={onCancel}
+      title="Before you add a tax form"
+      footer={
+        <>
+          <button onClick={onProceed} disabled={!agreed} className={D_SAVE}>
+            Proceed
+          </button>
+          <button onClick={onCancel} className={`${D_CANCEL} border-[#cdd4de] font-medium text-[#344055]`}>
+            Cancel
+          </button>
+        </>
+      }
+    >
+      <div className="px-5 pb-6 pt-[15px]">
+        <p className="text-[12px] leading-[20.8px] text-[#4a4d63]">
+          Avalara files the returns for the tax forms you add. Read how filing works before you continue.
+        </p>
+        <div className="mt-3 rounded-[8px] border border-[#fcdcc0] bg-[#fcf6f0] p-4">
+          <p className="flex items-center gap-[7px] text-[14px] font-medium leading-5 text-[#973c00]">
+            <img src={FIG('warning.svg')} alt="" className="h-[14.33px] w-[16.14px]" />
+            How direct return filing works
+          </p>
+          <ul className="mt-3 space-y-2 pl-[23px]">
+            {FILING_CONFIRM_POINTS.map((point) => (
+              <li key={point} className="relative text-[13px] leading-5 text-[#3a3e53]">
+                <img src={FIG('bullet-orange.svg')} alt="" className="absolute -left-[15px] top-2 h-1 w-1" />
+                {point}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <label className="mt-6 flex cursor-pointer items-start gap-2">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            className="mt-[4px] h-3 w-3 flex-shrink-0 cursor-pointer accent-[#3874eb]"
+          />
+          <span className="text-[12px] leading-[19.2px] text-[#344055]">
+            I have read all the details and I am going to file my direct returns through Avalara.
+          </span>
+        </label>
+      </div>
+    </Dialog>
+  )
+}
+
 // ─── Bank account (pays the tax due on each return) ───
 type BankAccount = {
   id: string
@@ -2981,6 +3044,8 @@ function DirectTaxActivePage({
   const [confirmDisable, setConfirmDisable] = useState(false)
   // State code the New Tax Form dialog opens on; null when closed.
   const [taxFormFor, setTaxFormFor] = useState<string | null>(null)
+  // Adding a tax form asks for confirmation first; holds the state to open the picker on.
+  const [confirmAdd, setConfirmAdd] = useState<{ code: string | null } | null>(null)
   // Row whose per-form questionnaire is open.
   const [questionsFor, setQuestionsFor] = useState<{ row: NexusRow; form: string } | null>(null)
   // States whose forms table is collapsed; every table starts open.
@@ -3015,6 +3080,8 @@ function DirectTaxActivePage({
   const rowsWithForms = rows.filter((r) => r.forms.length > 0)
   const openNewTaxForm = (code?: string) =>
     setTaxFormFor(code ?? rows.find((r) => r.forms.length === 0)?.stateCode ?? rows[0]?.stateCode ?? null)
+  // Adding (not editing) a tax form goes through the filing confirmation first.
+  const addTaxForm = () => setConfirmAdd({ code: null })
   // Offered once the FPOA is signed; gone once answered or once any state has forms.
   const showQuestionnaireBanner = signed && rows.length > 0 && !questionnaire && rowsWithForms.length === 0
 
@@ -3023,7 +3090,7 @@ function DirectTaxActivePage({
     3: { label: 'Sign FPOA', onClick: openFpoa, variant: 'primary' },
     4: { label: 'Configure Bank Account', onClick: () => setShowBankModal(true), variant: 'primary' },
     ...(formsReady && rows.length > 0
-      ? { 5: { label: 'Add Tax Form', onClick: () => openNewTaxForm(), variant: 'secondary' as const } }
+      ? { 5: { label: 'Add Tax Form', onClick: addTaxForm, variant: 'secondary' as const } }
       : {}),
   }
 
@@ -3077,7 +3144,7 @@ function DirectTaxActivePage({
             </div>
             {formsReady ? (
               <button
-                onClick={() => openNewTaxForm()}
+                onClick={addTaxForm}
                 disabled={rows.length === 0}
                 className="inline-flex h-[30px] flex-shrink-0 items-center gap-[6px] rounded-[6px] border border-[#d1d5dc] bg-white pl-3 pr-4 text-[14px] font-medium leading-5 text-[#364153] hover:bg-[#f7f7fb] disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -3263,6 +3330,16 @@ function DirectTaxActivePage({
         />
       )}
 
+      {confirmAdd && (
+        <FilingConfirmModal
+          onProceed={() => {
+            const { code } = confirmAdd
+            setConfirmAdd(null)
+            openNewTaxForm(code ?? undefined)
+          }}
+          onCancel={() => setConfirmAdd(null)}
+        />
+      )}
       {taxFormFor && (
         <NewTaxFormModal
           registrations={rows.map((r) => ({ code: r.stateCode, name: r.state }))}

@@ -31,6 +31,11 @@ This file tracks what has changed in the prototype and what is planned next.
         - An amber note below the list says an approved tax form can't be cancelled.
     - **Returns due:** listed below the filing schedule. The whole widget scrolls as one list.
     - **Empty states:** before setup, the widget prompts the user to set up Direct Return Filing. Once every return is filed, it says the user is all caught up.
+5. **Filing confirmation before adding a tax form:** **Add Tax Form** (in the setup steps and in *Tax forms by nexus*) first opens a "Before you add a tax form" dialog.
+    - **Content:** the dialog lists how filing works: the FPOA deadline, tax form approval by month end, no cancelling an approved form, the transaction push and return generation.
+    - **Checkbox:** "I have read all the details and I am going to file my direct returns through Avalara." **Proceed** stays disabled until it's ticked.
+    - **Proceed:** opens the New Tax Form dialog (state and forms). **Cancel** closes the confirmation without opening it.
+    - **Edit:** editing a state's existing forms skips the confirmation.
 
 ---
 
